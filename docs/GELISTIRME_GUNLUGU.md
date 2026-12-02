@@ -120,3 +120,37 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - **PostGIS (`kampus360`) Doğrulaması:** `campuses` (1, `129.19 ha`), `campus_buildings` (181, `10.65 ha` taban alanı), `campus_roads` (164, `21.16 km` araç + `3.08 km` yaya); `kampus360_geoserver` salt okunur rolü 181 bina ve 164 yolu hatasız okudu.
 - **`.venv/bin/pytest`:** **13/13 PASSED (`0.21s`)** (Aşama 3 için eklenen 3 yeni PostGIS veri kalitesi testi dâhil).
 - **`.venv/bin/ruff check backend tests scripts/fetch_osm_campus.py scripts/prepare_campus_gpkg.py`:** **0 hata (`All checks passed!`)**.
+
+---
+
+## 2026-12-02 — Aşama 3 Yerel Commit ve Aşama 4: PostGIS Mekânsal Analizler ve GeoServer Entegrasyonu
+
+### 1. Aşama 3 Düzeltmesi ve Yerel Commit
+- `scripts/build_qgis_project.py` içindeki katman ağacı ekleme mantığı `addMapLayer(layer, False)` + `layerTreeRoot().addLayer(...)` olarak düzeltildi; `gis/qgis/kampus360_esentepe.qgz` içinde yukarıdan aşağıya `1. Yaya -> 2. Araç -> 3. Binalar -> 4. Sınır -> 5. OSM Altlık` sırası doğrulandı.
+- Kullanıcı görsel kontrol sonucu ve veri setinde fiziksel saha doğrulaması yapılmadığı belgelendi.
+- WSL Git üzerinden Aşama 3 için Türkçe mesajlı yerel commit (`7c2f5e0`, 14 dosya, push yok) atıldı.
+
+### 2. PostGIS Mekânsal Analizler ve Kişisel Veriden Arındırılmış SQL VIEW'lar
+- **TK-14 (Metrik Doğruluk):** Mesafe ve tampon bölge hesaplamalarında `EPSG:4326` derece birimi yerine `geom::geography` ve Sakarya bölgesi için metrik projeksiyon `EPSG:32636` (WGS 84 / UTM Zone 36N) kullanıldı (`db/migrations/003_spatial_analysis_views.sql`, `004_geoserver_boundary_view.sql`).
+- Oluşturulan PostGIS fonksiyonları: `fn_is_point_in_campus`, `fn_find_nearest_building`, `fn_find_nearby_similar_issues`, `fn_issues_within_buffer`.
+- Oluşturulan kişisel veriden (`user_id`, `email`, `full_name`, `password_hash`, `photo_path`, `title`, `description`) arındırılmış SQL VIEW'lar:
+  - `vw_campus_boundary`, `vw_issues_public`, `vw_building_issue_stats`, `vw_issue_priority`, `vw_issue_buffers_30m`, `vw_issue_density_grid` (100 m × 100 m metrik ızgara), `vw_nearby_similar_pairs`.
+- Açıklanabilir bakım önceliği skoru formülü (kategori + destek + 30 m yakın tekrar + açık kalma süresi) ve bunun resmî üniversite değerlendirmesi olmadığı `docs/MEKANSAL_ANALIZ_VE_QGIS_REHBERI.md` belgesinde QGIS 3.44.15 canlı sunum uygulama rehberiyle birlikte dokümante edildi.
+- Analiz doğrulaması için 8 adet açıkça `is_synthetic = TRUE` ve `[SENTETİK TEST]` etiketli kayıt (`scripts/seed_synthetic_spatial_demo.py --seed`) eklendi (`--clean` ile tek komutla temizlenebilir).
+
+### 3. GeoServer 2.28.6 Güvenlik, Ağ ve Yapılandırma Kayıtları
+- **TK-15 (WSL2 NAT + Java IPv4 Dinleme Çözümü):** GeoServer 2.28.6 ilk başlatıldığında Java varsayılan çift yığınlı soketiyle `[::ffff:127.0.0.1]:8080` üzerinde dinlediğinden WSL içinden HTTP 302 alınsa da Windows tarayıcısından erişim reddedildi. `scripts/start_geoserver.sh` içine `-Djava.net.preferIPv4Stack=true` eklenerek bellek sınırı (`-Xms256m -Xmx512m`) ve yerel dinleme (`127.0.0.1:8080`) korunarak saf IPv4 (`127.0.0.1:8080`) dinlemesi ve Windows erişimi sağlandı; güvenlik duvarı ve WSL ağ ayarlarına dokunulmadı.
+- **TK-16 (Yönetici Parolası ve WFS Kapsamı):**
+  - Kullanıcı Windows tarayıcısı üzerinden GeoServer varsayılan yönetici parolasını değiştirdi, yeni kimlik bilgilerini `.env` (`chmod 600`) dosyasına ekledi.
+  - İlk denemede global WFS servis düzeyi `BASIC` olarak ayarlanmıştı; kullanıcı onayı doğrultusunda global WFS ayarı şimdilik `BASIC` bırakıldı. `scripts/configure_geoserver.py` ise bundan sonraki çalışmalarda yalnızca `kampus360` workspace kapsamındaki `/services/wfs/workspaces/kampus360/settings` ucunu güncelleyecek şekilde sınırlandırıldı.
+- `kampus360` workspace içinde salt okunur `kampus360_geoserver` rolüyle `kampus360_postgis` veri deposu, 8 SLD stili (`gis/styles/*.sld`) ve 8 kişisel veriden arındırılmış katman yayımlandı.
+
+### 4. Doğrulama ve Test Sonuçları (Aşama 4)
+- **`.venv/bin/pytest`:** **20/20 PASSED (`0.92s`)** (7 yeni PostGIS mekânsal analiz ve gizlilik testi dâhil; 30 m tampon alanı `~2808 m²` metrik doğrulandı).
+- **`.venv/bin/ruff check`:** **0 hata (`All checks passed!`)**.
+- **GeoServer Doğrulaması (`scripts/verify_geoserver.py`):**
+  - WMS `GetCapabilities`: `HTTP 200`, `8/8` katman mevcut.
+  - WMS `GetMap` (6 katman + SLD): `HTTP 200`, geçerli PNG (`162,443` bayt).
+  - WFS `GetFeature` (GeoJSON, `8/8` katman): `vw_campus_boundary` (1), `campus_buildings` (181), `campus_roads` (164), `vw_issues_public` (8), `vw_building_issue_stats` (181), `vw_issue_priority` (7), `vw_issue_buffers_30m` (7), `vw_issue_density_grid` (168) — hiçbir katmanda yasaklı kişisel/hassas sütun yok.
+  - `CQL_FILTER`: `status='open'` (5), `category_code='lighting'` (2), `priority_level='high'` (1), `open_issue_count > 0` (5); WMS `CQL_FILTER` PNG (`5,899` bayt).
+  - WFS-T yazma (`Transaction Delete`): **`wfst_write_blocked = true`** (reddedildi).
