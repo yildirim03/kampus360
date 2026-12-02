@@ -1,0 +1,93 @@
+# Kampüs360 — Geliştirme Günlüğü
+
+Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulamalarının, alınan teknik kararların ve karşılaşılan sorunların kronolojik kaydıdır.
+
+---
+
+## 2026-12-02 — Aşama 1: Proje Başlangıcı, Ortam Doğrulama ve Dokümantasyon
+
+### 1. Yapılan Ortam ve Araç Kontrolleri (Salt Okunur)
+
+| Bileşen | Ortam | Doğrulanan Sürüm / Durum | Notlar |
+| :--- | :--- | :--- | :--- |
+| Proje Dizini | WSL / Windows UNC | `/home/batuhan/kampus360` (`\\wsl.localhost\Ubuntu-24.04\home\batuhan\kampus360`) | Sadece `.git` dizini mevcut (0 commit, `main` dalı) |
+| Git Uzak Deposu | WSL | `origin -> https://github.com/yildirim03/kampus360.git` | Onaysız commit/push yapılmadı |
+| Git | Windows / WSL | Windows: `2.56.1.windows.1` / WSL: `2.43.0` | Windows Git, WSL UNC yolunda `dubious ownership` hatası veriyor; WSL Git sorunsuz çalışıyor |
+| Python | Windows / WSL | Windows: `3.13.17` (`pip 26.2.2`) / WSL: `3.12.3` | WSL'de `python3-pip` ve `python3.12-venv` (`ensurepip`) kurulu değil |
+| VS Code | Windows | Erişilebilir (`code.cmd`) | — |
+| QGIS | Windows | `QGIS 3.44.15` (`C:\Program Files\QGIS 3.44.15`) | PATH'te değil, kurulu dizinden erişilebilir |
+| PostgreSQL | WSL | `16.15` (Cluster `16/main`, port `5432`) | **Çalışıyor** (`online`, `127.0.0.1:5432` dinlemede) |
+| PostGIS | WSL | `postgresql-16-postgis-3` `3.4.2` | Kurulu (`postgis` CLI aracı `shp2pgsql` ayrı paket olarak kurulu değil; `ogr2ogr` yeterli) |
+| GDAL / OGR | WSL | `GDAL 3.8.4` (`gdalinfo`, `ogr2ogr`) | Kurulu ve çalışıyor |
+| Java | WSL | `OpenJDK 17.0.21.1` | Kurulu ve çalışıyor |
+| GeoServer | WSL | `2.28.6` (`~/geoserver`, GeoTools `34.6`, GeoWebCache `1.28.6`) | Kurulu; şu anda **durdurulmuş** (port `8080` dinlemede değil) |
+| `curl` | WSL | `8.5.0` | Kurulu |
+| Kaynaklar | WSL | RAM: `7.6 GiB` (`6.7 GiB` kullanılabilir), Swap: `2.0 GiB`, Disk: `953 GB` boş | Kaynak kapasitesi yeterli |
+
+### 2. Alınan Teknik Kararlar
+
+- **TK-01 (Çalışma Ortamı İş Bölümü):** Backend (Flask), veritabanı (PostgreSQL/PostGIS), GeoServer, GDAL/OGR ve Git işlemlerinin tamamı **WSL Ubuntu 24.04** içinde yürütülecek; **Windows** tarafı QGIS 3.44, VS Code ve tarayıcı için kullanılacaktır. Gerekçe: UNC yolu üzerinden Windows Git sahiplik uyarısı vermekte, ayrıca Windows Python ile WSL dosya sisteminde sanal ortam ve yüksek G/Ç işlemleri yavaşlık ve CRLF/izin uyumsuzluğu yaratmaktadır.
+- **TK-02 (Proje Talimat Dosyası Doğrulaması):** Kullanılan CLI geliştirme ortamının dahili kural dokümantasyonu (`rules.md`) incelenmiş; proje kökündeki **`AGENTS.md`** dosyasının doğrudan ve otomatik olarak okunduğu (24 KB sınırı dahilinde, frontmatter gerektirmeden) doğrulanmıştır. Bu nedenle ayrı ve çakışma riski taşıyan ikinci bir kural dosyası oluşturulmayıp tek doğruluk kaynağı olarak yalnızca `AGENTS.md` belirlenmiştir.
+- **TK-03 (Çoklu Kampüs Genişletilebilirliği):** İlk sürüm yalnızca SAÜ Esentepe Kampüsü'nü kapsamakla birlikte, veritabanı şeması baştan `campuses` tablosu ve `campus_id` yabancı anahtarıyla tasarlanacaktır.
+- **TK-04 (Coğrafi Veri Aktarım Aracı):** WSL'de `osm2pgsql`, `osmium-tool` ve `shp2pgsql` kurulu değildir; ek sistem paketi kurulumunu en aza indirmek için Overpass API + QGIS 3.44 + mevcut `ogr2ogr` (GDAL 3.8.4) hattı kullanılacaktır.
+- **TK-05 (Kaynak Tasarrufu):** GeoServer başlatma betiğinde JVM bellek sınırı (`-Xms256m -Xmx512m`) tanımlanacaktır.
+
+### 3. Tespit Edilen Riskler ve Eksiklikler
+
+1. **WSL Python Sanal Ortam Eksikliği (Yüksek Öncelik — Aşama 2 Ön Koşulu):** WSL Ubuntu'da `Python 3.12.3` kurulu ancak `python3.12-venv` (`ensurepip`) ve `python3-pip` kurulu değildir. Aşama 2'de backend sanal ortamı oluşturmak için kullanıcı onayıyla `python3.12-venv` kurulması gerekecektir.
+2. **Windows Git Sahiplik Uyarısı (Orta):** Windows'tan WSL dizininde `git` çalıştırmak `dubious ownership` hatası üretir; tüm Git işlemleri WSL içinden yapılmalıdır.
+3. **WSL Komut Erişimi (Bilgi):** Windows ortamından `wsl.exe` çağrıları standart yalıtılmış çalıştırmada `Wsl/E_ACCESSDENIED` döndürdüğünden Linux komutları yükseltilmiş komut izni gerektirir; dosya okuma/yazma ise doğrudan UNC yoluyla sorunsuz yapılmaktadır.
+4. **Coğrafi Veri Eksikliği Belirsizliği (Yüksek):** Esentepe Kampüsü OpenStreetMap verileri henüz indirilmemiştir; bina adları veya kampüs sınırı eksik/güncel olmayabilir. Aşama 3'te QGIS ile doğrulanacaktır.
+5. **PostgreSQL Rol / Kimlik Doğrulama Durumu (Orta):** PostgreSQL 16 çalışıyor ancak `kampus360` veritabanı ve uygulama rolü henüz oluşturulmamış/doğrulanmamıştır (Aşama 2'de ele alınacak).
+6. **GeoServer CORS ve Yönetici Yapılandırması (Orta):** GeoServer şu an kapalıdır; Aşama 4'te başlatma, bellek sınırı, CORS veya Flask proxy stratejisi doğrulanacaktır.
+
+### 4. Oluşturulan Dosyalar
+
+- `AGENTS.md`
+- `README.md`
+- `.gitignore`
+- `docs/PROJE_PLANI.md`
+- `docs/GEREKSINIMLER.md`
+- `docs/MIMARI.md`
+- `docs/VERI_KAYNAKLARI.md`
+- `docs/GELISTIRME_GUNLUGU.md`
+- `docs/TEST_PLANI.md`
+- `docs/PROJE_DURUMU.md`
+
+### 5. Aşama 1 Doğrulama Sonucu
+
+- Ortam ve araç kontrolleri salt okunur biçimde tamamlandı.
+- Tüm 10 doküman oluşturuldu, dosya biçimi ve tutarlılık kontrolleri gerçekleştirildi.
+- Onaysız hiçbir paket kurulumu, uygulama kodlaması veya Git commit/push işlemi yapılmadı.
+
+---
+
+## 2026-12-02 — Aşama 2: Geliştirme Altyapısı, Veritabanı Şeması, Güvenlik ve Doğrulama (Tamamlandı)
+
+### 1. Yapılan İşlemler
+- Kullanıcı onayıyla Aşama 2'ye geçildi; `python3.12-venv` ve `setup_postgres.sh` WSL üzerinde kullanıcı tarafından `sudo` ile güvenle çalıştırıldı.
+- Proje klasör yapısı (`backend/`, `frontend/`, `db/migrations/`, `gis/`, `scripts/`, `tests/`, `uploads/`), `.env.example`, `pyproject.toml`, SQL şema/yetki betikleri, Flask uygulama fabrikası + `/api/health` ve `pytest` test paketi oluşturuldu.
+- Salt okunur OSM ön kontrolünde Nominatim üzerinden `Sakarya Üniversitesi` (`way/216324005`, `amenity=university`, bbox `[40.7357405, 40.7484387, 30.3215970, 30.3412494]`) doğrulandı; genel Overpass API uç noktalarının zaman zaman `502`/zaman aşımı verebildiği gözlemlendi (Aşama 3 veri temin stratejisinde dikkate alınacak).
+- `setup_postgres.sh` çalıştırılmadan önce kullanıcı incelemesi doğrultusunda güvenlik sertleştirmesi uygulandı:
+  - **TK-06 (Üçlü Rol ve Veritabanı İzolasyonu):** `kampus360_app` (yalnızca `kampus360`), `kampus360_test_app` (yalnızca `kampus360_test`, asıl DB erişimi yok) ve `kampus360_geoserver` (yalnızca `kampus360`, salt okunur, test DB erişimi yok) için 3 ayrı en az yetkili rol ve 3 ayrı rastgele parola tanımlandı.
+  - **TK-07 (Sıfır Argüman/Log Parola İletimi):** `setup_postgres.sh` içinde `-v` parola argümanları kaldırıldı; parolalar `SET log_statement = 'none';` ile yalnızca `stdin` üzerinden iletildi. `apply_migrations.sh` içinde ise işlem bitiminde otomatik silinen `0600` izinli geçici `PGPASSFILE` kullanıldı.
+  - **TK-08 (`.env` ve `listen_addresses` Koruması):** `.env` oluşturma ve okuma adımlarına sembolik bağlantı (`-L`), `umask 077`, `chmod 600` ve sahiplik doğrulaması eklendi; PostgreSQL `listen_addresses` yerel dışı bir adres içeriyorsa sunucu yapılandırmasını değiştirmeden kurulumu durduran güvenlik kontrolü eklendi.
+  - **TK-09 (Bağımlılık Sabitleme):** WSL `.venv` içine kurulan tüm paketlerin kesin sürümleri `backend/requirements.txt`, `backend/requirements-dev.txt` ve tam geçişli kilit dosyası `backend/requirements.lock` içine kaydedildi.
+
+### 2. Kurulan Python Paketleri (`.venv` — Python 3.12.3)
+- Doğrudan uygulama bağımlılıkları: `Flask==3.1.3`, `psycopg[binary]==3.3.9` (`psycopg==3.3.9`, `psycopg-binary==3.3.9`), `python-dotenv==1.2.4`, `Pillow==13.0.0`.
+- Doğrudan geliştirme/test bağımlılıkları: `pytest==9.2.0`, `ruff==0.17.6`.
+- Geçişli bağımlılıklar: `Werkzeug==3.1.9`, `Jinja2==3.1.6`, `click==8.5.1`, `blinker==1.9.0`, `itsdangerous==2.2.0`, `MarkupSafe==3.0.4`, `typing_extensions==4.16.0`, `pluggy==1.7.0`, `iniconfig==2.3.1`, `packaging==26.4`, `Pygments==2.21.0`.
+
+### 3. Doğrulama ve Test Sonuçları
+- **`.env` İzinleri:** `600` (`batuhan:batuhan`), `.gitignore` ile Git takibinden hariç.
+- **Migration Uygulaması (`scripts/apply_migrations.sh all`):** `001_initial_schema.sql` ve `002_geoserver_readonly_grants.sql` hem `kampus360` hem `kampus360_test` veritabanlarına hatasız uygulandı; ikinci çalıştırmada her iki migration da `[Atlandı]` olarak doğrulanıp idempotent olduğu kanıtlandı.
+  - *Not:* `002_geoserver_readonly_grants.sql` içindeki `REVOKE ALL ON ALL TABLES IN SCHEMA public` ifadesi, sahibi `postgres` olan PostGIS sistem görünümleri (`spatial_ref_sys`, `geometry_columns`, `geography_columns`) için zararsız `WARNING` üretmektedir; uygulama tablolarındaki yetki kısıtlamalarını etkilemez.
+- **Otomatik Testler (`.venv/bin/pytest` — yalnız `kampus360_test` / `kampus360_test_app`):** **10/10 PASSED** (`0.19s`).
+- **Kod Kalitesi (`.venv/bin/ruff check backend tests`):** İlk koşumda tespit edilen 2 satır uzunluğu (`E501`) düzeltildi; son koşumda **0 hata (`All checks passed!`)**.
+- **Veritabanı İzolasyonu ve Canlı Sağlık Kontrolü:**
+  - `GET http://127.0.0.1:5055/api/health` -> `HTTP 200 OK`, `database: kampus360`, `postgis_version: 3.4 USE_GEOS=1 USE_PROJ=1 USE_STATS=1`, `applied_migrations: 2`, güvenlik başlıkları (`nosniff`, `SAMEORIGIN`, `strict-origin-when-cross-origin`) mevcut.
+  - `kampus360_app` -> `kampus360_test` bağlantı denemesi reddedildi (`OperationalError`).
+  - `kampus360_test_app` -> `kampus360` bağlantı denemesi reddedildi (`OperationalError`).
+  - `kampus360_geoserver` -> `kampus360_test` bağlantı denemesi reddedildi (`OperationalError`).
+  - `kampus360_geoserver` -> `kampus360` bağlantısında `campuses` okundu, `users` sorgusu `InsufficientPrivilege` ile reddedildi ve tüm izinli harita tablolarında `INSERT` yetkisinin olmadığı doğrulandı.

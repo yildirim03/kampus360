@@ -1,0 +1,59 @@
+# --- Ortam ve Gizli Bilgiler ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# --- Yerel Yüklenen Dosyalar ve Geçici Veriler ---
+uploads/
+!uploads/.gitkeep
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# --- CBS / Veri Geçici ve Büyük Ham Dosyalar ---
+data/raw/*.osm
+data/raw/*.pbf
+data/raw/*.zip
+data/tmp/
+*.qgs~
+*.qgz~
+*.gpkg-wal
+*.gpkg-shm
+*.sqlite-journal
+*.shp.xml
+*.aux.xml
+
+# --- GeoServer ve Servis Logları ---
+logs/
+*.log
+*.pid
+
+# --- IDE ve İşletim Sistemi ---
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
