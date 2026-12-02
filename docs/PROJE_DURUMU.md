@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-02  
-**Aktif Aşama:** Aşama 2 — Geliştirme Altyapısı, Klasör İskeleti, Veritabanı ve Güvenlik Temeli (**Tamamlandı — Kullanıcı Onayı Bekleniyor**)  
-**Sonraki Aşama:** Aşama 3 — Coğrafi Veri Temini, QGIS Doğrulaması ve PostGIS Aktarımı
+**Aktif Aşama:** Aşama 3 — Coğrafi Veri Temini, QGIS Doğrulaması ve PostGIS Aktarımı (**Tamamlandı — Kullanıcı Onayı Bekleniyor**)  
+**Sonraki Aşama:** Aşama 4 — PostGIS Mekânsal Analizler, SQL VIEW'lar ve GeoServer Entegrasyonu
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Aşama | Başlık | Durum |
 | :---: | :--- | :--- |
-| **1** | Proje Başlangıcı, Ortam Doğrulama ve Dokümantasyon | Tamamlandı (Onaylandı) |
-| **2** | Geliştirme Altyapısı, Klasör İskeleti, Veritabanı ve Güvenlik Temeli | Tamamlandı (Onay bekleniyor) |
-| **3** | Coğrafi Veri Temini, QGIS Doğrulaması ve PostGIS Aktarımı | Planlandı |
+| **1** | Proje Başlangıcı, Ortam Doğrulama ve Dokümantasyon | Tamamlandı (Onaylandı, `abcf408`) |
+| **2** | Geliştirme Altyapısı, Klasör İskeleti, Veritabanı ve Güvenlik Temeli | Tamamlandı (Onaylandı, `abcf408`) |
+| **3** | Coğrafi Veri Temini, QGIS Doğrulaması ve PostGIS Aktarımı | Tamamlandı (Onay bekleniyor) |
 | **4** | PostGIS Mekânsal Analizler, SQL VIEW'lar ve GeoServer Entegrasyonu | Planlandı |
 | **5** | Backend REST API, Kimlik Doğrulama ve Fotoğraf Yönetimi | Planlandı |
 | **6** | Frontend Web CBS Uygulaması (Öğrenci ve Yönetici Panelleri) | Planlandı |
@@ -21,28 +21,24 @@
 
 ---
 
-## 2. Tamamlanan İşler
+## 2. Tamamlanan İşler (Aşama 3)
 
-### Aşama 1
-- [x] Çalışma ortamı (Windows + WSL Ubuntu 24.04.5 LTS) ve araç sürümleri doğrulandı.
-- [x] `AGENTS.md` tek yetkili kural dosyası ve tüm temel proje dokümanları oluşturuldu.
-
-### Aşama 2
-- [x] WSL üzerinde `python3.12-venv` kuruldu, `.venv` oluşturuldu ve tüm onaylı Python bağımlılıkları kurulup kesin sürümleri (`requirements.txt`, `requirements-dev.txt`, `requirements.lock`) sabitlendi.
-- [x] Proje klasör iskeleti, `.env.example` ve `pyproject.toml` oluşturuldu.
-- [x] Üç ayrı en az yetkili PostgreSQL rolü (`kampus360_app`, `kampus360_test_app`, `kampus360_geoserver`), ayrı `kampus360` ve `kampus360_test` veritabanları ve PostGIS 3.4.2 eklentisi güvenli kurulum betiğiyle (`scripts/setup_postgres.sh`) oluşturuldu.
-- [x] Numaralı SQL şema/yetki betikleri (`001_initial_schema.sql`, `002_geoserver_readonly_grants.sql`) ve idempotent migration betiği (`scripts/apply_migrations.sh`) her iki veritabanına başarıyla uygulandı.
-- [x] Flask uygulama fabrikası (`create_app`), yapılandırma, DB katmanı ve `/api/health` uç noktası geliştirildi ve canlı HTTP üzerinden (`200 OK`) doğrulandı.
-- [x] `pytest` (10/10 geçti), `ruff` (0 hata) ve uçtan uca veritabanı rol/gizlilik izolasyonu doğrulamaları tamamlandı.
-- [x] Salt okunur OSM ön kontrolünde `Sakarya Üniversitesi` (`way/216324005`) kaydının mevcut olduğu doğrulandı.
+- [x] Aşama 1 ve Aşama 2 dosyaları WSL Git üzerinden ilk yerel commit (`abcf408`, 32 dosya, push yok) olarak kaydedildi.
+- [x] Resmî OpenStreetMap API v0.6 üzerinden yalnızca SAÜ Esentepe Kampüsü bbox verisi (`1.73 MB`, `way/216324005`) ücretsiz ve tekrarlanabilir biçimde indirildi (`scripts/fetch_osm_campus.py`).
+- [x] Veriler temizlenip kampüs sınırına kırpılarak `gis/processed/esentepe_kampus.gpkg` (`EPSG:4326`, 4 katman: sınır 1, bina 181, araç yolu 102, yaya yolu 62) üretildi ve doğrulandı (`scripts/prepare_campus_gpkg.py`).
+- [x] Gerçek QGIS 3.44.15 PyQGIS motoruyla GEOS geçerlilik doğrulaması (`%100` geçerli) yapıldı ve yukarıdan aşağıya doğru sıralanmış (`Yaya -> Araç -> Binalar -> Sınır -> OSM Altlık`) `gis/qgis/kampus360_esentepe.qgz` projesi üretildi; Windows QGIS 3.44.15 masaüstü arayüzünde kullanıcı tarafından görsel kontrolü doğrulandı (fiziksel saha doğrulaması yapılmamıştır).
+- [x] Mevcut verilere zarar vermeyen idempotent `ogr2ogr` + `ON CONFLICT` UPSERT betiği (`scripts/load_gis_data.sh`) ile `kampus360` ve `kampus360_test` PostGIS veritabanlarına aktarım tamamlandı.
+- [x] PostGIS doğrulamaları, `kampus360_geoserver` salt okunur okuma kontrolü, `pytest` (13/13 geçti) ve `ruff` (0 hata) tamamlandı.
+- [x] `docs/VERI_KAYNAKLARI.md`, `docs/GELISTIRME_GUNLUGU.md` ve `docs/PROJE_DURUMU.md` güncellendi.
 
 ---
 
-## 3. Aşama 3 İçin Bekleyen Kullanıcı Onayları ve Ön Koşullar
+## 3. Aşama 4 İçin Bekleyen Kullanıcı Onayları ve Ön Koşullar
 
-1. **Aşama 2 Çıktılarının Onayı ve Aşama 3'e Geçiş İzni.**
-2. **Coğrafi Veri Temini Yöntemi Onayı:** Esentepe Kampüsü kampüs sınırı, bina ve yol verilerinin OpenStreetMap'ten (Overpass API / yedek ayna veya QGIS QuickOSM / Geofabrik ücretsiz Türkiye verisi üzerinden) indirilip Windows QGIS 3.44 ile görsel/topolojik doğrulama yapılması ve `ogr2ogr` ile `kampus360` PostGIS veritabanına aktarılması.
-3. *(İsteğe Bağlı)* Aşama 1 + Aşama 2 dosyaları için WSL Git üzerinden ilk yerel commit atılmasını ister misiniz? (Onay verilmedikçe commit/push yapılmaz.)
+1. **Aşama 3 Çıktılarının Onayı ve Aşama 4'e Geçiş İzni.**
+2. *(Önerilen Kullanıcı Doğrulaması)* Windows QGIS 3.44.15 arayüzünde `kampus360_esentepe.qgz` projesinin veya PostGIS katmanlarının görsel kontrolü.
+3. **Aşama 4 Hazırlığı (GeoServer 2.28.6):** `~/geoserver` servisinin yerel `127.0.0.1:8080` üzerinde bellek sınırlı (`-Xms256m -Xmx512m`) olarak başlatılması, `kampus360` workspace / PostGIS veri deposunun (`kampus360_geoserver` salt okunur rolüyle) yapılandırılması ve kişisel veriden arındırılmış SQL `VIEW` katmanlarının WMS/WFS/CQL/SLD ile yayımlanması.
+4. *(İsteğe Bağlı)* Aşama 3 dosyaları için yeni yerel commit atılıp atılmayacağı (onay verilmedikçe commit/push yapılmaz).
 
 ---
 
@@ -50,9 +46,8 @@
 
 | ID | Risk | Önem | Durum / Azaltma Planı |
 | :---: | :--- | :---: | :--- |
-| R-01 | WSL'de `python3.12-venv` ve `pip` eksikti | Yüksek | **Çözüldü** (Aşama 2'de kuruldu ve `.venv` doğrulandı) |
-| R-02 | Esentepe Kampüsü OSM verilerinde eksik bina adları veya kaba kampüs sınırı olabilir | Yüksek | **Açık** — Aşama 3'te QGIS 3.44 ile görsel/topolojik doğrulama yapılacak, eksikler raporlanacak |
-| R-03 | Genel Overpass API uç noktalarında yoğunluk (`502` / zaman aşımı) yaşanabiliyor | Orta | **Yeni (Aşama 2 Ön Kontrolü)** — Aşama 3'te tekrar deneme, yedek Overpass aynası veya QGIS/Geofabrik ücretsiz Türkiye verisi alternatifi kullanılacak |
-| R-04 | Windows Git üzerinden WSL dizininde `dubious ownership` hatası | Orta | **Kontrol Altında** — Tüm Git işlemleri WSL Git ile yürütülüyor |
-| R-05 | GeoServer ile Flask arası CORS/proxy ve bellek tüketimi | Orta | **Açık** — Aşama 4'te `JAVA_OPTS` bellek sınırı ve kontrollü proxy/CORS uygulanacak |
-| R-06 | Öğrenci fotoğraf yüklemelerinde güvenlik (zararlı dosya, EXIF sızıntısı, disk dolması) | Yüksek | **Açık** — Aşama 5'te Pillow doğrulama, EXIF temizleme, boyut sınırı ve UUID dosya adlandırma uygulanacak |
+| R-02 | Esentepe Kampüsü'nde 181 binanın 138'inde (%76.2) OSM bina adı eksik | Orta | **Belgelendi** — Uydurma isim eklenmedi (`NULL`); kullanıcı QGIS'te isterse yalnızca kesin bildiği/doğruladığı bina adlarını daha sonra güncelleyebilir |
+| R-03 | Genel Overpass API uç noktalarında yoğunluk (`502` / zaman aşımı) | Düşük | **Azaltıldı** — Resmî OSM API v0.6 birincil kaynak, Overpass aynaları yedek yapıldı |
+| R-04 | Windows QGIS'te `\\wsl.localhost` (WSL2 9P) üzerinden `.gpkg` açıldığında SQLite `database is locked` hatası | Orta | **Belgelendi & Çözüldü** — Yerel NTFS kopya ile `.qgz` açma veya doğrudan PostGIS (`127.0.0.1:5432`) bağlantısı kullanılacak |
+| R-05 | GeoServer ile Flask arası CORS/proxy ve bellek tüketimi | Orta | **Açık** — Aşama 4'te ele alınacak |
+| R-06 | Öğrenci fotoğraf yüklemelerinde güvenlik | Yüksek | **Açık** — Aşama 5'te ele alınacak |

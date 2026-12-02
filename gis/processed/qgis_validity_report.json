@@ -1,0 +1,33 @@
+{
+  "qgis_project": "gis/qgis/kampus360_esentepe.qgz",
+  "project_crs": "EPSG:3857",
+  "storage_crs": "EPSG:4326",
+  "relative_paths": true,
+  "osm_basemap_added": true,
+  "qgis_geos_validity": {
+    "campus_roads_pedestrian": {
+      "total": 62,
+      "valid": 62,
+      "invalid": 0,
+      "empty": 0
+    },
+    "campus_roads_vehicle": {
+      "total": 102,
+      "valid": 102,
+      "invalid": 0,
+      "empty": 0
+    },
+    "campus_buildings": {
+      "total": 181,
+      "valid": 181,
+      "invalid": 0,
+      "empty": 0
+    },
+    "campus_boundary": {
+      "total": 1,
+      "valid": 1,
+      "invalid": 0,
+      "empty": 0
+    }
+  }
+}

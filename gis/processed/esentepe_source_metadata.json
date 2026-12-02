@@ -1,0 +1,17 @@
+{
+  "campus_code": "sau_esentepe",
+  "campus_name": "Sakarya Üniversitesi Esentepe Kampüsü",
+  "source_name": "OpenStreetMap API v0.6",
+  "source_url": "https://api.openstreetmap.org/api/0.6/map?bbox=30.3195,40.7345,30.3435,40.7498",
+  "bbox_wgs84": {
+    "min_lon": 30.3195,
+    "min_lat": 40.7345,
+    "max_lon": 30.3435,
+    "max_lat": 40.7498
+  },
+  "downloaded_at_utc": "2026-12-02T15:24:31Z",
+  "raw_file_bytes": 1731117,
+  "license": "Open Database License (ODbL 1.0)",
+  "license_url": "https://www.openstreetmap.org/copyright",
+  "attribution": "© OpenStreetMap contributors"
+}

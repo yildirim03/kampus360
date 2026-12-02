@@ -91,3 +91,32 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - `kampus360_test_app` -> `kampus360` bağlantı denemesi reddedildi (`OperationalError`).
   - `kampus360_geoserver` -> `kampus360_test` bağlantı denemesi reddedildi (`OperationalError`).
   - `kampus360_geoserver` -> `kampus360` bağlantısında `campuses` okundu, `users` sorgusu `InsufficientPrivilege` ile reddedildi ve tüm izinli harita tablolarında `INSERT` yetkisinin olmadığı doğrulandı.
+
+---
+
+## 2026-12-02 — İlk Yerel Commit ve Aşama 3: Coğrafi Veri Temini, QGIS ve PostGIS Aktarımı
+
+### 1. İlk Yerel Git Commit (WSL Git)
+- `.env`, `.venv/`, önbellekler ve geçici dosyaların `.gitignore` ile hariç tutulduğu ve izlenecek 32 dosyada gerçek parola/kişisel veri bulunmadığı doğrulandı.
+- WSL Git üzerinden depo-yerel kimlik (`yildirim03`) ile ilk yerel commit (`abcf408`) Türkçe mesajla oluşturuldu; push yapılmadı.
+
+### 2. Coğrafi Veri Temini ve İşleme (SAÜ Esentepe Kampüsü)
+- **TK-10 (Resmî OSM API v0.6 + Yedek Overpass Stratejisi):** Önceki kontrolde genel Overpass uç noktalarında `502`/zaman aşımı gözlendiğinden `scripts/fetch_osm_campus.py` öncelikli olarak resmî OpenStreetMap API v0.6 (`bbox=30.3195,40.7345,30.3435,40.7498`, yalnızca `1.73 MB` ham XML) kullanacak, hata hâlinde 3 Overpass aynasına düşecek şekilde geliştirildi.
+- **TK-11 (Temiz GeoPackage + Araç/Yaya Yolu Ayrımı):** `scripts/prepare_campus_gpkg.py` ile ham OSM verisi GDAL/OGR 3.8.4 üzerinden `gis/processed/esentepe_kampus.gpkg` (`EPSG:4326`) içine 4 temiz katman olarak işlendi:
+  - `campus_boundary`: 1 kayıt (`way/216324005`, `129.19 ha`)
+  - `campus_buildings`: 181 kayıt (43 adı dolu, 138 adı boş — eksik isimler uydurulmadı, `NULL` bırakıldı)
+  - `campus_roads_vehicle`: 102 kayıt (`21.16 km`, kampüs sınırına kırpılmış)
+  - `campus_roads_pedestrian`: 62 kayıt (`3.08 km`, yaya yolları ve 17 merdiven dâhil, kampüs sınırına kırpılmış)
+- **TK-12 (QGIS 3.44.15 PyQGIS Projesi ve WSL2 9P Kilit Bulgu/Çözümü):**
+  - Windows SQLite/GDAL sürücülerinin `\\wsl.localhost` (WSL2 9P) üzerindeki `.gpkg` dosyalarında dosya kilidi (`database is locked`) hatası verdiği doğrulandı.
+  - `scripts/build_qgis_project.py` bu durumu yerel geçici NTFS dizininde birebir aynı göreli klasör yapısıyla aşarak gerçek QGIS 3.44.15 PyQGIS motoruyla 4 katmanda GEOS geometri doğrulamasını (`%100` geçerli) gerçekleştirdi ve göreli yollarla (`../processed/esentepe_kampus.gpkg`) stillendirilmiş, bina etiketli ve OSM altlıklı `gis/qgis/kampus360_esentepe.qgz` projesini üretti.
+  - Masaüstü Windows QGIS 3.44.15 uygulamasında kullanıcı tarafından manuel görsel kontrol gerçekleştirildi ve tüm katmanların başarıyla görüntülendiği doğrulandı. İlk üretimde OSM altlık katmanının `addMapLayer()` varsayılan davranışı nedeniyle en üstte kalması tespit edilip `addMapLayer(layer, False)` + `layerTreeRoot().addLayer(...)` ile düzeltilerek yukarıdan aşağıya `1. Yaya yolları -> 2. Araç yolları -> 3. Kampüs binaları -> 4. Kampüs sınırı -> 5. OpenStreetMap altlık` sırası kesinleştirildi.
+  - Veri setinin fiziksel saha doğrulamasının yapılmadığı `docs/VERI_KAYNAKLARI.md` belgesine açıkça işlendi.
+- **TK-13 (Veri Koruyucu PostGIS UPSERT Aktarımı):** `scripts/load_gis_data.sh`, `TRUNCATE/DROP` yapmadan `ogr2ogr` staging tabloları + tek transaction `ON CONFLICT` UPSERT ile mevcut proje verilerini (`users`, `issues`, `building_id` ilişkileri) koruyarak hem `kampus360` hem `kampus360_test` veritabanlarına aktardı; ikinci çalıştırmada idempotent olduğu doğrulandı.
+
+### 3. Test ve Doğrulama Sonuçları (Aşama 3)
+- **GDAL/OGR Kalite Raporu (`esentepe_quality_report.json`):** Tüm 4 katman `EPSG:4326`, `0` geçersiz geometri, `0` boş geometri, `0` mükerrer `osm_id`.
+- **QGIS 3.44.15 GEOS Doğrulaması (`qgis_validity_report.json`):** `campus_boundary` (1/1), `campus_buildings` (181/181), `campus_roads_vehicle` (102/102), `campus_roads_pedestrian` (62/62) geçerli.
+- **PostGIS (`kampus360`) Doğrulaması:** `campuses` (1, `129.19 ha`), `campus_buildings` (181, `10.65 ha` taban alanı), `campus_roads` (164, `21.16 km` araç + `3.08 km` yaya); `kampus360_geoserver` salt okunur rolü 181 bina ve 164 yolu hatasız okudu.
+- **`.venv/bin/pytest`:** **13/13 PASSED (`0.21s`)** (Aşama 3 için eklenen 3 yeni PostGIS veri kalitesi testi dâhil).
+- **`.venv/bin/ruff check backend tests scripts/fetch_osm_campus.py scripts/prepare_campus_gpkg.py`:** **0 hata (`All checks passed!`)**.

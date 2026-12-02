@@ -83,8 +83,8 @@ def test_initial_campus_and_categories_seeded(app: Flask) -> None:
     assert campus["name"] == "Esentepe Kampüsü"
     assert campus["university_name"] == "Sakarya Üniversitesi"
     assert campus["is_active"] is True
-    # Coğrafi sınır Aşama 3'te doğrulanmadan önce NULL olmalıdır (doğrulanmamış veri yok)
-    assert campus["boundary_geom"] is None
+    # Aşama 3 sonrası SAÜ Esentepe Kampüsü sınırı PostGIS'te yüklü olmalıdır
+    assert campus["boundary_geom"] is not None
     assert cat_count >= 7
 
 

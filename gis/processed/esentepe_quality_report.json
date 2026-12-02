@@ -1,0 +1,78 @@
+{
+  "gpkg_path": "gis/processed/esentepe_kampus.gpkg",
+  "crs": "EPSG:4326",
+  "layers": [
+    {
+      "layer": "campus_boundary",
+      "srs_id": 4326,
+      "feature_count": 1,
+      "valid_geometry_count": 1,
+      "invalid_geometry_count": 0,
+      "empty_or_null_geometry_count": 0,
+      "non_null_osm_id_count": 1,
+      "duplicate_osm_id_count": 0,
+      "named_feature_count": 1,
+      "unnamed_feature_count": 0,
+      "extent_wgs84": [
+        30.321597,
+        40.7357405,
+        30.3412494,
+        40.7484387
+      ]
+    },
+    {
+      "layer": "campus_buildings",
+      "srs_id": 4326,
+      "feature_count": 181,
+      "valid_geometry_count": 181,
+      "invalid_geometry_count": 0,
+      "empty_or_null_geometry_count": 0,
+      "non_null_osm_id_count": 181,
+      "duplicate_osm_id_count": 0,
+      "named_feature_count": 43,
+      "unnamed_feature_count": 138,
+      "extent_wgs84": [
+        30.3225702,
+        40.7359845,
+        30.3411529,
+        40.7482122
+      ]
+    },
+    {
+      "layer": "campus_roads_vehicle",
+      "srs_id": 4326,
+      "feature_count": 102,
+      "valid_geometry_count": 102,
+      "invalid_geometry_count": 0,
+      "empty_or_null_geometry_count": 0,
+      "non_null_osm_id_count": 102,
+      "duplicate_osm_id_count": 0,
+      "named_feature_count": 9,
+      "unnamed_feature_count": 93,
+      "extent_wgs84": [
+        30.3217998,
+        40.7358759,
+        30.3411803,
+        40.7481956
+      ]
+    },
+    {
+      "layer": "campus_roads_pedestrian",
+      "srs_id": 4326,
+      "feature_count": 62,
+      "valid_geometry_count": 62,
+      "invalid_geometry_count": 0,
+      "empty_or_null_geometry_count": 0,
+      "non_null_osm_id_count": 62,
+      "duplicate_osm_id_count": 0,
+      "named_feature_count": 0,
+      "unnamed_feature_count": 62,
+      "extent_wgs84": [
+        30.3227569,
+        40.7405144,
+        30.334928,
+        40.7453361
+      ]
+    }
+  ]
+}
