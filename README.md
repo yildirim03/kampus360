@@ -48,6 +48,8 @@ Projenin tüm planlama, mimari, veri, test ve ilerleme belgeleri `docs/` klasör
 - [Proje Planı](docs/PROJE_PLANI.md) — Aşamalar, bağımlılıklar ve kabul kriterleri
 - [Gereksinimler](docs/GEREKSINIMLER.md) — MVP, isteğe bağlı ve gelecek sürüm kapsamı
 - [Sistem Mimarisi](docs/MIMARI.md) — Bileşen diyagramı, veritabanı, CBS ve güvenlik tasarımı
+- [REST API Dokümantasyonu](docs/API_DOKUMANTASYONU.md) — Kimlik doğrulama, sorun bildirimi, yönetici karar destek ve GeoServer proxy uç noktaları
+- [Mekânsal Analiz ve QGIS Rehberi](docs/MEKANSAL_ANALIZ_VE_QGIS_REHBERI.md) — PostGIS analizleri, öncelik modeli ve QGIS canlı sunum adımları
 - [Veri Kaynakları](docs/VERI_KAYNAKLARI.md) — Coğrafi veri kaynakları, kalite kontrol ve doğrulama durumu
 - [Test Planı](docs/TEST_PLANI.md) — Birim, entegrasyon, CBS ve kullanıcı kabul test stratejisi
 - [Geliştirme Günlüğü](docs/GELISTIRME_GUNLUGU.md) — Oturum bazlı çalışma kayıtları ve teknik kararlar

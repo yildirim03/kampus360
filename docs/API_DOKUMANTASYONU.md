@@ -1,0 +1,82 @@
+# Kampüs360 — REST API Dokümantasyonu
+
+Tüm uç noktalar `/api/` öneki altındadır ve UTF-8 Türkçe JSON döndürür (fotoğraf ve WMS PNG yanıtları hariç).
+
+> **Akademik Bilgilendirme:** Kampüs360, Sakarya Üniversitesi Esentepe Kampüsü için geliştirilen akademik bir Web CBS pilot uygulamasıdır. Resmî üniversite kimlik doğrulaması veya kurumsal hizmet niteliği taşımaz; kullanıcılar "doğrulanmış SAÜ öğrencisi" olarak değil kayıtlı pilot kullanıcı (`account_verified_university: false`) olarak işlenir.
+
+---
+
+## 1. Güvenlik, Oturum ve CSRF Kuralları
+
+- **Oturum Çerezi:** Sunucu imzalı `HttpOnly`, `SameSite=Lax` Flask oturum çerezi kullanılır; kayıt ve giriş sırasında oturum yenilenerek oturum sabitleme (`session fixation`) engellenir.
+- **CSRF Koruması:** Giriş gerektiren tüm durum değiştiren isteklerde (`POST`, `PATCH`, `DELETE`) `X-CSRF-Token` başlığı zorunludur. Geçerli anahtar `/api/auth/login`, `/api/auth/register` veya `/api/auth/me` yanıtındaki `csrf_token` alanından alınır. Eksik veya geçersiz anahtar `403 Forbidden` döndürür.
+- **Sentetik Veri Ayrımı:** `GET /api/issues`, `GET /api/admin/issues`, `GET /api/admin/stats`, `GET /api/admin/priority`, `GET /api/admin/clusters` ve `GET /api/admin/buffer-analysis` uç noktaları varsayılan olarak **`include_synthetic=false`** ile yalnızca gerçek bildirimleri değerlendirir. Sentetik test kayıtları yalnızca `?include_synthetic=true` ile açıkça talep edilirse dahil edilir.
+- **Kişisel Veri Koruması:** Kamusal bildirim listesi, detay ve GeoServer proxy uç noktaları başka kullanıcıların e-posta adreslerini, tam adlarını veya parola özetlerini asla döndürmez.
+
+---
+
+## 2. Sistem ve Kampüs Uç Noktaları
+
+| Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
+| :--- | :--- | :---: | :---: | :--- |
+| `GET` | `/api/health` | Herkese açık | Hayır | Uygulama, PostgreSQL bağlantısı, PostGIS sürümü ve migration sayısı (`200` / `503`) |
+| `GET` | `/api/campus/config` | Herkese açık | Hayır | Aktif kampüs (`sau_esentepe`), merkez/bbox, aktif kategoriler, adlandırılmış binalar ve resmî statü uyarısı |
+
+---
+
+## 3. Kimlik Doğrulama Uç Noktaları (`/api/auth`)
+
+| Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
+| :--- | :--- | :---: | :---: | :--- |
+| `POST` | `/api/auth/register` | Herkese açık | Hayır | Yeni hesap oluşturur (her zaman `student` rolü; parola ≥ 8 karakter + harf + rakam, `scrypt` özetli) (`201` / `400` / `409`) |
+| `POST` | `/api/auth/login` | Herkese açık | Hayır | E-posta ve parola ile oturum açar, yeni `csrf_token` döndürür (`200` / `401`) |
+| `POST` | `/api/auth/logout` | Girişli | **Evet** | Aktif oturumu kapatır (`200`) |
+| `GET` | `/api/auth/me` | Herkese açık | Hayır | Oturum durumunu, kullanıcı özetini ve aktif `csrf_token`'ı döndürür (`200`) |
+
+---
+
+## 4. Sorun Bildirimi, Destekleme ve Fotoğraf Uç Noktaları (`/api/issues`)
+
+| Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
+| :--- | :--- | :---: | :---: | :--- |
+| `GET` | `/api/issues` | Herkese açık | Hayır | Bildirim listesi (`status`, `category_code`, `building_id`, `include_synthetic`, `limit`, `offset`) |
+| `GET` | `/api/issues/mine` | Girişli | Hayır | Yalnızca oturum açmış kullanıcının kendi oluşturduğu bildirimler |
+| `GET` | `/api/issues/nearby` | Herkese açık | Hayır | `lon`, `lat`, `category_code`, `radius_m` (5–200, varsayılan 30) ile kampüs içi kontrolü (`fn_is_point_in_campus`), en yakın bina (`fn_find_nearest_building`) ve benzer açık bildirim uyarısı (`fn_find_nearby_similar_issues`) |
+| `POST` | `/api/issues` | Girişli | **Evet** | Yeni bildirim oluşturur (`application/json` veya `multipart/form-data` + opsiyonel `photo`). Kampüs dışı konum `422` ile reddedilir; otomatik bina eşleşmesi ve 30 m benzer bildirim bilgisi döner (`201`) |
+| `GET` | `/api/issues/<id>` | Herkese açık | Hayır | Bildirim detayı ve anonimleştirilmiş durum geçmişi (`status_history`) (`200` / `404`) |
+| `POST` | `/api/issues/<id>/support` | Girişli | **Evet** | Bildirimi kullanıcı başına en fazla bir kez destekler (`201` yeni / `200` zaten destekli) |
+| `DELETE` | `/api/issues/<id>/support` | Girişli | **Evet** | Kullanıcının kendi desteğini geri alır (`200`) |
+| `GET` | `/api/issues/<id>/photo` | **Girişli** | Hayır | Güvenli fotoğraf sunumu (`Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`). `rejected` durumundaki bildirimlerin fotoğrafını yalnızca sahibi ve yönetici görebilir (`401` / `403` / `404`) |
+
+### Fotoğraf Yükleme Güvenlik Sınırları (`POST /api/issues`)
+- **İzinli Gerçek Biçimler:** `JPEG`, `PNG`, `WEBP` (dosya uzantısına değil Pillow gerçek görüntü doğrulamasına bakılır).
+- **Boyut ve Çözünürlük:** En fazla `5 MB` (`413`), minimum `16×16 px`, maksimum giriş `8000×8000 px`, `MAX_IMAGE_PIXELS = 25,000,000`. En uzun kenarı `1600 px` üzerindeki görseller otomatik ölçeklenir.
+- **Metaveri Temizleme:** Tüm EXIF, GPS koordinatı, kamera/cihaz bilgisi ve gömülü metaveriler yeniden piksel kodlamasıyla tamamen silinir.
+- **Dosya Adlandırma:** Kullanıcı dosya adı kullanılmaz; rastgele `UUID` adıyla yalıtılmış `uploads/issues/` dizinine kaydedilir.
+
+---
+
+## 5. Yönetici ve Mekânsal Karar Destek Uç Noktaları (`/api/admin`)
+
+Tüm `/api/admin/*` uç noktaları **`admin` rolü** gerektirir (anonim -> `401`, `student` -> `403`).
+
+| Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
+| :--- | :--- | :---: | :---: | :--- |
+| `GET` | `/api/admin/issues` | Yönetici | Hayır | Çoklu filtreli (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`) bildirim listesi |
+| `PATCH` | `/api/admin/issues/<id>/status` | Yönetici | **Evet** | Bildirim durumunu (`open`, `in_review`, `planned`, `resolved`, `rejected`) günceller ve `issue_status_history` kaydı ekler (`200`) |
+| `GET` | `/api/admin/stats` | Yönetici | Hayır | Durum, kategori ve bina bazında özet istatistikler (varsayılan `include_synthetic=false`) |
+| `GET` | `/api/admin/priority` | Yönetici | Hayır | Mevcut `vw_issue_priority` VIEW üzerinden açıklanabilir bakım önceliği sıralaması (resmî üniversite değerlendirmesi değildir) |
+| `GET` | `/api/admin/clusters` | Yönetici | Hayır | Mevcut `vw_nearby_similar_pairs` VIEW üzerinden ≤ 30 m benzer açık sorun çiftleri |
+| `GET` | `/api/admin/buffer-analysis` | Yönetici | Hayır | `lon`, `lat`, `radius_m` (5–300 m) parametreleriyle mevcut `fn_issues_within_buffer` tampon analizi |
+
+---
+
+## 6. Salt Okunur GeoServer Proxy Uç Noktaları (`/api/geoserver`)
+
+| Yöntem | Uç Nokta | Yetki | Açıklama |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/api/geoserver/wms` | Herkese açık | Yalnızca izinli 8 `kampus360` katmanı ve güvenli `CQL_FILTER` ile salt okunur WMS proxy (`GetMap`, `GetFeatureInfo`, `GetLegendGraphic`, `GetCapabilities`) |
+| `GET` | `/api/geoserver/wfs` | Herkese açık | Yalnızca izinli 8 `kampus360` katmanı ve güvenli `CQL_FILTER` ile salt okunur WFS proxy (`GetFeature`, `DescribeFeatureType`, `GetCapabilities`) |
+
+- **İzinli 8 Katman:** `vw_campus_boundary`, `campus_buildings`, `campus_roads`, `vw_issues_public`, `vw_building_issue_stats`, `vw_issue_priority`, `vw_issue_buffers_30m`, `vw_issue_density_grid`.
+- **Engellenen İstekler:** Liste dışı katman veya başka workspace (`403`), `POST`/`Transaction` yazma denemeleri (`405`/`403`), tehlikeli SQL/komut içeren `CQL_FILTER` (`400`), kapalı GeoServer (`502`).

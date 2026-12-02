@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from flask import Flask, Response
+from flask import Flask, Response, jsonify
 
 from app.config import BaseConfig, TestingConfig
 from app.db import close_db
+from app.routes.admin import admin_bp
+from app.routes.auth import auth_bp
+from app.routes.campus import campus_bp
+from app.routes.geoserver_proxy import geoserver_proxy_bp
 from app.routes.health import health_bp
+from app.routes.issues import issues_bp
 
 
 def create_app(
@@ -30,7 +35,26 @@ def create_app(
     app.json.ensure_ascii = False
 
     app.teardown_appcontext(close_db)
+
     app.register_blueprint(health_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(campus_bp)
+    app.register_blueprint(issues_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(geoserver_proxy_bp)
+
+    @app.errorhandler(413)
+    def _handle_payload_too_large(_err):
+        max_mb = int(app.config.get("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)) // (1024 * 1024)
+        return jsonify({"error": f"Yüklenen dosya boyutu en fazla {max_mb} MB olabilir."}), 413
+
+    @app.errorhandler(404)
+    def _handle_not_found(_err):
+        return jsonify({"error": "İstenen uç nokta bulunamadı."}), 404
+
+    @app.errorhandler(405)
+    def _handle_method_not_allowed(_err):
+        return jsonify({"error": "Bu uç nokta için kullanılan HTTP yöntemi desteklenmiyor."}), 405
 
     @app.after_request
     def _apply_security_headers(response: Response) -> Response:

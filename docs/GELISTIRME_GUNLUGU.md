@@ -154,3 +154,24 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - WFS `GetFeature` (GeoJSON, `8/8` katman): `vw_campus_boundary` (1), `campus_buildings` (181), `campus_roads` (164), `vw_issues_public` (8), `vw_building_issue_stats` (181), `vw_issue_priority` (7), `vw_issue_buffers_30m` (7), `vw_issue_density_grid` (168) — hiçbir katmanda yasaklı kişisel/hassas sütun yok.
   - `CQL_FILTER`: `status='open'` (5), `category_code='lighting'` (2), `priority_level='high'` (1), `open_issue_count > 0` (5); WMS `CQL_FILTER` PNG (`5,899` bayt).
   - WFS-T yazma (`Transaction Delete`): **`wfst_write_blocked = true`** (reddedildi).
+
+---
+
+## 2026-12-02 — Aşama 4 Yerel Commit ve Aşama 5: Backend REST API, Güvenlik ve Fotoğraf Yönetimi
+
+### 1. Aşama 4 Yerel Commit ve Güvenlik Denetimi
+- Tüm 59 çalışma dosyası ve önceki commit geçmişi gizli bilgi açısından denetlendi; `.env`, `.venv/`, `logs/`, `data/`, `uploads/` ve önbelleklerin tamamen hariç olduğu doğrulandı.
+- Aşama 4 dosyaları WSL Git üzerinden yerel commit (`03e1506`, 20 dosya) olarak kaydedildi ve kullanıcı tarafından GitHub'a push edildi.
+
+### 2. Geliştirilen Backend Bileşenleri (Ek Paket Kurulumu Yok)
+- **TK-17 (Oturum + CSRF + RBAC Mimarisi):** `backend/app/security.py` ve `backend/app/routes/auth.py` ile `scrypt` parola özetleme, oturum sabitleme korumalı (`session.clear()`) `HttpOnly`/`SameSite=Lax` oturum çerezi, sabit süreli `X-CSRF-Token` doğrulaması ve `student`/`admin` RBAC dekoratörleri geliştirildi. Kurumsal doğrulama yapılmadığı için tüm kullanıcı yanıtlarında `account_verified_university: false` açıkça belirtildi; kayıt ucu istemciden gelen `role` alanını yoksayarak her zaman `student` atar.
+- **TK-18 (Mevcut PostGIS Fonksiyonları ve Sentetik Veri Ayrımı):** `backend/app/routes/issues.py` ve `backend/app/routes/admin.py` doğrudan Aşama 4'te yazılan `fn_is_point_in_campus`, `fn_find_nearest_building`, `fn_find_nearby_similar_issues`, `fn_issues_within_buffer`, `vw_issue_priority` ve `vw_nearby_similar_pairs` nesnelerini kullanır. Tüm liste, istatistik ve karar destek uç noktaları varsayılan `include_synthetic=false` ile sentetik kayıtları gerçek verilerden ayırır.
+- **TK-19 (Fotoğraf Güvenliği ve Erişim Kontrolü):** `backend/app/uploads.py` içinde Pillow ile gerçek görüntü doğrulaması (`JPEG`/`PNG`/`WEBP`), `MAX_IMAGE_PIXELS = 25,000,000`, `5 MB` boyut sınırı, `16x16`–`8000x8000` giriş çözünürlük kontrolü, `1600 px` üst sınır ölçekleme, saf piksel kopyasıyla tam EXIF/GPS temizliği ve `UUID` dosya adlandırma uygulandı. Fotoğraflar yalnız `GET /api/issues/<id>/photo` üzerinden girişli kullanıcılara (`rejected` durumda yalnız sahip/yönetici) `private, no-store` ve `nosniff` başlıklarıyla sunulur.
+- **TK-20 (Salt Okunur GeoServer Proxy):** `backend/app/routes/geoserver_proxy.py` ile yalnızca 8 izinli `kampus360` katmanına, yalnız `GET` yöntemine ve doğrulanan `CQL_FILTER` ifadelerine izin veren yerel proxy geliştirildi (SSRF ve CORS risklerini ortadan kaldırır).
+- Etkileşimli ve güvenli yerel yönetici oluşturma betiği (`scripts/create_admin.py`) ve kapsamlı API referansı (`docs/API_DOKUMANTASYONU.md`) eklendi.
+
+### 3. Test ve Doğrulama Sonuçları (Aşama 5)
+- **`.venv/bin/pytest`:** **28/28 PASSED** (mevcut 20 testin tamamı + 8 yeni kapsamlı API/güvenlik/EXIF/proxy testi).
+- **`.venv/bin/ruff check`:** İlk koşumda 13 satır uzunluğu (`E501`) düzeltildi; son koşumda **0 hata (`All checks passed!`)**.
+- **GeoServer Manuel Görsel Kontrolü (Kullanıcı):** GeoServer Web arayüzünde 8 katmanın tamamının listelendiği; tampon bölge (`vw_issue_buffers_30m`), 100 m yoğunluk ızgarası (`vw_issue_density_grid`) ve bakım önceliği (`vw_issue_priority`) katmanlarının OpenLayers önizlemesinde başarıyla görüntülendiği kullanıcı tarafından doğrulandı.
+- Frontend geliştirmesine başlanmadı; yeni paket kurulmadı; onaysız commit/push yapılmadı.
