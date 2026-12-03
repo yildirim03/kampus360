@@ -347,6 +347,13 @@ def test_metric_buffer_30m_accuracy_and_function(
     with app.app_context():
         conn = get_db()
         with conn.cursor() as cur:
+            # R-08: vw_issue_buffers_30m varsayılan gerçek kapsamda sentetik kaydı dışlamalıdır
+            cur.execute(
+                "SELECT 1 FROM vw_issue_buffers_30m WHERE issue_id = %s",
+                (issue_high,),
+            )
+            assert cur.fetchone() is None
+
             cur.execute(
                 """
                 SELECT
@@ -355,7 +362,7 @@ def test_metric_buffer_30m_accuracy_and_function(
                     ST_SRID(geom) AS srid,
                     ST_IsValid(geom) AS valid,
                     ST_Area(geom::geography) AS area_m2
-                FROM vw_issue_buffers_30m
+                FROM fn_issue_buffers_30m(TRUE)
                 WHERE issue_id = %s
                 """,
                 (issue_high,),
@@ -386,6 +393,13 @@ def test_building_stats_and_density_grid(
     with app.app_context():
         conn = get_db()
         with conn.cursor() as cur:
+            # R-08: vw_building_issue_stats sentetik kayıtları dışlar; fn_*(TRUE) dahil eder
+            cur.execute(
+                "SELECT total_issue_count FROM vw_building_issue_stats WHERE building_id = %s",
+                (b1["id"],),
+            )
+            assert cur.fetchone()["total_issue_count"] == 0
+
             cur.execute(
                 """
                 SELECT
@@ -394,7 +408,7 @@ def test_building_stats_and_density_grid(
                     resolved_issue_count,
                     total_support_count,
                     dominant_category_code
-                FROM vw_building_issue_stats
+                FROM fn_building_issue_stats(TRUE)
                 WHERE building_id = %s
                 """,
                 (b1["id"],),
@@ -412,7 +426,7 @@ def test_building_stats_and_density_grid(
                     COUNT(*) AS cell_cnt,
                     COUNT(*) FILTER (WHERE ST_IsValid(geom)) AS valid_cnt,
                     MAX(open_issue_count) AS max_open
-                FROM vw_issue_density_grid
+                FROM fn_issue_density_grid(TRUE)
                 """
             )
             grid = cur.fetchone()
@@ -432,7 +446,13 @@ def test_explainable_priority_score_and_ordering(
     with app.app_context():
         conn = get_db()
         with conn.cursor() as cur:
-            cur.execute("SELECT * FROM vw_issue_priority ORDER BY priority_score DESC")
+            # R-08: vw_issue_priority sentetik kayıtları dışlar; fn_issue_priority(TRUE) dahil eder
+            cur.execute("SELECT issue_id FROM vw_issue_priority")
+            real_ids = {r["issue_id"] for r in cur.fetchall()}
+            assert issue_high not in real_ids
+            assert issue_low not in real_ids
+
+            cur.execute("SELECT * FROM fn_issue_priority(TRUE) ORDER BY priority_score DESC")
             rows = cur.fetchall()
 
     ids = [r["issue_id"] for r in rows]

@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-03  
-**Aktif Aşama:** Aşama 6.4 — Yönetici Genel Bakış, Bildirim Yönetimi, R-09 Sayfalama ve Bildirim SLD Tutarlılığı (**Tamamlandı ve Onaylandı**)  
-**Sonraki Aşama:** Aşama 6.5 — R-08 Tutarlılık Çözümü, Mekânsal Analiz Merkezi ve Bakım Öncelikleri (**Onay Bekliyor, Başlanmadı**)
+**Aktif Aşama:** Aşama 6.5.1 — Mekânsal Analiz Altyapısı, R-08 Çözümü ve Analiz API'leri (**Tamamlandı ve Onaylandı**)  
+**Sonraki Aşama:** Aşama 6.5.2 — İnteraktif Mekânsal Analiz Merkezi ve `issue_buffers_30m.sld` Uyumu (**Onay Bekliyor, Başlanmadı**)
 
 ---
 
@@ -21,35 +21,32 @@
 | **6.3.2** | Sorun Bildirme, Konum Seçimi, Kampüs Kontrolü ve 30 m Benzer Sorun Uyarısı | Tamamlandı (`d6ea7be`) |
 | **6.3.3** | Canlı Bildirim Listesi, Detay, Destekleme ve Bildirimlerim | Tamamlandı (`5a83a10`) |
 | **R-10** | Yardımcı Kampüs Referans Katmanları Dengeli Semboloji Revizyonu | Tamamlandı (`b59208b`) |
-| **6.4** | Yönetici Genel Bakış, Bildirim Yönetimi, R-09 Sayfalama ve `issues_public.sld` | Tamamlandı (Onaylandı) |
-| **6.5** | Mekânsal Analiz Merkezi ve Bakım Öncelikleri | Planlandı |
+| **6.4** | Yönetici Genel Bakış, Bildirim Yönetimi, R-09 Sayfalama ve `issues_public.sld` | Tamamlandı (`fe9cadf`) |
+| **6.5.1** | Mekânsal Analiz Altyapısı, R-08 Çözümü ve Analiz API'leri | Tamamlandı (Onaylandı) |
+| **6.5.2** | İnteraktif Mekânsal Analiz Merkezi ve `issue_buffers_30m.sld` Uyumu | Planlandı |
+| **6.5.3** | Bakım Öncelikleri ve Karar Destek Sistemi | Planlandı |
 | **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Planlandı |
 | **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Planlandı |
 | **8** | Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim | Planlandı |
 
 ---
 
-## 2. Tamamlanan İşler (Aşama 6.4)
+## 2. Tamamlanan İşler (Aşama 6.5.1)
 
-- [x] **R-09 Çözüldü (`backend/app/routes/issues.py`, `backend/app/routes/admin.py`, `frontend/assets/js/pages/map.js`, `docs/API_DOKUMANTASYONU.md`):**
-  - `GET /api/issues` ve `GET /api/admin/issues` uç noktalarına aynı filtre koşullarıyla hesaplanan geriye dönük uyumlu `total_count` alanı eklendi (`count` dönen kayıt sayısı anlamını korur).
-  - `GET /api/admin/issues` uç noktasına doğrulanmış `limit` (1–250, varsayılan 250), `offset` (≥ 0), `date_from <= date_to` doğrulaması (`400`) ve deterministik `id` tie-breaker'lı `sort` parametresi (`priority` [varsayılan], `newest`, `oldest`) eklendi.
-  - Öğrenci `/harita` sayfası `limit = PAGE_SIZE` (`50`) ile gerçek `total_count` verisine bağlandı (`Gösterilen: 1–4 / Toplam 4 bildirim`).
-- [x] **Yönetici Genel Bakış (`/yonetim` — `frontend/pages/admin-dashboard.html`, `frontend/assets/js/pages/admin-dashboard.js`):**
-  - `GET /api/admin/stats` verisiyle 6 tıklanabilir KPI kartı (`Toplam`, `Yeni`, `İnceleniyor`, `Planlandı`, `Çözüldü`, `Reddedildi` — ilgili filtreli `/yonetim/bildirimler` ekranına ve aktif sentetik kapsamına bağlanır).
-  - Ek grafik kütüphanesi olmadan erişilebilir HTML/CSS yatay kategori çubuk grafiği (`by_category`, 0 kayıtta yanıltıcı grafik çizilmez) ve kapsam notlu bina özeti (`by_building`, API `LIMIT 25` sınırı açıkça belirtilir).
-  - Mevcut ortak OpenLayers modülleriyle (`campus-config.js`, `campus-map.js`, `layer-panel.js`, `issues-layer.js`) onaylı dengeli kartografik palette canlı kampüs haritası (çift çizim olmadan, işaretçiye tıklayınca sağ detay/durum güncelleme çekmecesi açılır).
-  - **R-08 Şeffaflığı:** `vw_issue_priority` etkilenen skorlar doğrulanmış analiz sonucu gibi gösterilmedi; alt tablo açık R-08 notuyla `GET /api/admin/issues?sort=newest&limit=10` üzerinden **Son Bildirimler** görünümüne bağlandı.
-- [x] **Bildirim Yönetimi (`/yonetim/bildirimler` — `frontend/pages/admin-issues.html`, `frontend/assets/js/pages/admin-issues.js`):**
-  - Çoklu filtreleme (`Durum`, `Kategori`, `Bina`, `Başlangıç`/`Bitiş` tarih doğrulaması, `Sıralama: En Yeni / En Eski`, `Filtreleri Temizle`), URL parametre desteği (`?status=...&include_synthetic=...`), `AbortController` yarış-koşulu koruması, `total_count` tabanlı sayfalama, masaüstü tablo + mobil kart düzeni.
-- [x] **Ortak Yönetici Detay ve Durum Güncelleme (`frontend/assets/js/components/issue-detail.js`):**
-  - `mode: "admin"` genişletmesiyle 5 durum seçimi, 1000 karakterlik sayaçlı yönetici notu, kaydetmeden önce geçiş özeti, çift gönderim engeli, CSRF korumalı `PATCH /api/admin/issues/<id>/status` ve başarı sonrası detay/zaman çizelgesi/tablo/harita/istatistik eşzamanlı yenilemesi (aktif filtreye uymayan kayıt listeden otomatik çıkar).
-- [x] **Sentetik Veri Kapsam Anahtarı (`#admin-synthetic-toggle`):**
-  - Yönetici üst çubuğunda etkileşimli anahtar (varsayılan kapalı, `localStorage`/`sessionStorage` kullanılmaz); açıldığında uyarı bandı ve satırlarda `Test Verisi` rozeti gösterilir; istatistik, harita ve tablo aynı kapsamı paylaşır; öğrenci panelinin varsayılan kapsamı etkilenmez.
-- [x] **R-10 Bildirim SLD Uyumu (`gis/styles/issues_public.sld` + canlı GeoServer):**
-  - `open` (`#2563EB`), `in_review` (`#F59E0B`), `planned` (`#8B5CF6`), `resolved` (`#10B981`), `rejected` (`#EF4444` açık kural) renkleri `UI_UX_TASARIM.md` §2.3 ile eşleştirilip canlı GeoServer'a yayımlandı ve WMS 1.3.0 PNG ile doğrulandı. Yardımcı kampüs SLD'leri ile `issue_buffers_30m.sld` değiştirilmedi.
-- [x] **Otomatik Testler, Ruff ve Chrome CDP Doğrulaması:** `pytest` (**46/46 PASSED**, izole `kampus360_test` DB), `ruff check` (**0 hata**), canlı `/harita` salt okunur R-09 regresyon kontrolü ve izole `kampus360_test` test sunucusu üzerinde Headless Chrome CDP (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` — 0 yatay taşma, 0 konsol/JS hatası). Yerel geliştirme hesapları, bildirimleri, durum geçmişleri ve `uploads/issues/` fotoğrafı değiştirilmeden korundu.
-- [x] **Kullanıcı Tarayıcı İncelemesi ve Onay (18 Manuel Kontrol):** Yönetici genel bakış ekranı, 6 istatistik KPI kartı, kategori dağılımı, bina bazlı özet, kampüs haritası, bildirim yönetimi, çoklu filtreleme, durum güncelleme ve sentetik veri kapsamı anahtarı kullanıcı tarafından 18 manuel kontrolle doğrulanıp onaylandı; mevcut UI/UX tasarımının korunmasına karar verildi.
+- [x] **Migration Öncesi Güvenli Yedekleme:** Proje deposu dışındaki `0700` izinli yerel yedekleme klasörüne `pg_dump -Fc` veritabanı yedeği ve GeoServer `kampus360` çalışma alanı arşivi alındı (`chmod 600`); mevcut 8 kullanıcı, 4 manuel geliştirme bildirimi, 8 sentetik kayıt, 7 durum geçmişi ve `uploads/issues/` içindeki 1 fotoğraf kayıpsız korundu.
+- [x] **R-08 Çözüldü (`db/migrations/005_r08_scoped_spatial_analysis.sql`):**
+  - Mevcut `001`–`004` migration dosyalarına dokunulmadan 4 parametrik PostGIS analiz fonksiyonu eklendi: `fn_building_issue_stats(BOOLEAN)`, `fn_issue_density_grid(BOOLEAN)`, `fn_issue_priority(BOOLEAN)` ve `fn_issue_buffers_30m(BOOLEAN)` (varsayılan `FALSE`: yalnız gerçek kayıtlar; `TRUE`: gerçek + sentetik kayıtlar; filtreleme tüm toplulaştırma, komşuluk sayımı ve skor hesaplamalarından önce uygulanır).
+  - Mevcut 4 analiz VIEW'ı (`vw_building_issue_stats`, `vw_issue_density_grid`, `vw_issue_priority`, `vw_issue_buffers_30m`) ad, sütun, veri tipi ve `EPSG:4326` SRID korunarak varsayılan gerçek veri kapsamına (`is_synthetic = FALSE`) geçirildi; `vw_*` ile `fn_*(FALSE)` birebir eşitliği doğrulandı.
+  - 100 m × 100 m yoğunluk ızgarasında kenar/köşe üzerindeki noktaların çift sayılması `EPSG:32636` uzayında `DISTINCT ON (issue_id)` deterministik tek-hücre atamasıyla giderildi.
+  - Yeni 4 fonksiyonda `PUBLIC` ve `kampus360_geoserver` rollerinin `EXECUTE` yetkisi kaldırıldı; GeoServer yalnızca izinli 8 VIEW/tablo üzerinden salt okunur `SELECT` yapabilir.
+- [x] **Yönetici Analiz ve Karar Destek API'leri (`backend/app/routes/admin.py`):**
+  - Mevcut uç noktalar R-08 kapsamına ve harita ihtiyaçlarına göre güncellendi: `GET /api/admin/issues` (`fn_issue_priority(include_synthetic)` ile tutarlı `sort=priority`), `GET /api/admin/priority` (`fn_issue_priority`), `GET /api/admin/clusters` (`LineString` GeoJSON + uç koordinatları), `GET /api/admin/buffer-analysis` (`buffer_geometry` GeoJSON `Polygon`, `area_m2`, `in_campus`, konumlu kayıtlar).
+  - 4 yeni yönetici analiz uç noktası eklendi (tümü `@admin_required`, varsayılan `include_synthetic=false`, `EPSG:4326` GeoJSON `FeatureCollection`): `GET /api/admin/analysis/points` (üst sınır `5000`, açık `total_count`/`returned_count`/`truncated`), `GET /api/admin/analysis/density-grid`, `GET /api/admin/analysis/building-stats` ve `GET /api/admin/analysis/buffers`.
+- [x] **Bağımsız Doğrulama, GeoServer ve Testler:**
+  - `pytest` (**52/52 PASSED**, 46 mevcut + 6 yeni Aşama 6.5.1 bağımsız doğrulama testi: 2 gerçek/3 sentetik bina, baskın kategori & destek, 100 m ızgara kenar/köşe tek-hücre ataması, sentetik komşuluk/öncelik izolasyonu, 30 m içi/sınır/dışı, farklı kategori/çözülen/reddedilen dışlama, tekrarsız çiftler, sıfır kayıt senaryosu, `/issues` ve `/priority` eşleşmesi, RBAC `401`/`403`, fonksiyon `EXECUTE = FALSE`, canlı GeoServer WMS/WFS ve 4 analiz VIEW'ı ile `fn_*(FALSE)` için kalıcı sütun şeması + SRID + simetrik `EXCEPT` eşitlik regresyon testi).
+  - `ruff check backend tests scripts/create_admin.py scripts/verify_geoserver.py`: **0 hata**.
+  - Transactional DDL ile sıfırdan `001 -> 002 -> 003 -> 004 -> 005` temiz kurulum ve `apply_migrations.sh` idempotent yükseltme doğrulandı; canlı GeoServer 8/8 katman (`verify_geoserver.py`) geçti.
+- [x] **Kullanıcı Teknik Onayı:** Aşama 6.5.1 teknik raporu, R-08 çözümü, `005` migration, yeni PostGIS fonksiyonları, yönetici analiz API'leri ve GeoServer salt okunur güvenlik yaklaşımı kullanıcı tarafından onaylandı (henüz yapılmayan arayüz/manuel analiz kontrolleri Aşama 6.5.2–6.6 için açık bırakıldı).
 
 ---
 
@@ -61,12 +58,12 @@
 | **Kampüs Haritası (`/harita` — 6.3.1–6.4)** | 6.3.1 (14), 6.3.2 ve 6.3.3 (19) kullanıcı manuel doğrulamaları; headless Chrome (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568`, R-09 `total_count` regresyonu, 0 taşma/hata) | Gerçek dokunmatik cihaz testi, klavye/ekran okuyucu erişilebilirlik |
 | **Bildirimlerim (`/bildirimlerim`)** | Masaüstü kullanıcı manuel doğrulaması (19 kontrol kapsamı), otomatik kullanıcı izolasyonu testi (`pytest`) | `1366×768`, tablet (~`900 px`), `390 px` ve `320 px` mobil responsive + DevTools konsol ve klavye/erişilebilirlik |
 | **Giriş (`/giris`) ve Kayıt (`/kayit`)** | Masaüstü manuel kayıt/giriş (Aşama 6.2), headless Chrome `320×568` dar mobil (0 taşma) | `1366×768`, tablet (~`900 px`), `390 px`, klavye/erişilebilirlik |
-| **Yönetim Genel Bakış (`/yonetim`) ve Bildirim Yönetimi (`/yonetim/bildirimler`)** | Kullanıcı manuel tarayıcı doğrulaması (**18 manuel kontrol — onaylandı**), Headless Chrome CDP (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` — 0 taşma, 0 konsol hatası, sentetik toggle, KPI->filtre, detay+durum güncelleme) + `pytest` RBAC/CSRF/R-09 testleri | Klavye/ekran okuyucu erişilebilirlik ve gerçek dokunmatik cihaz kontrolleri (Aşama 6.6) |
-| **Mekânsal Analiz (`/yonetim/analiz`) ve Bakım Öncelikleri (`/yonetim/oncelikler`)** | Sunucu/istemci RBAC iskelet erişimi (Aşama 6.2) | Aşama 6.5 geliştirmesi ve R-08 çözümü sonrası tüm doğrulamalar |
+| **Yönetim Genel Bakış (`/yonetim`) ve Bildirim Yönetimi (`/yonetim/bildirimler`)** | Kullanıcı manuel tarayıcı doğrulaması (**18 manuel kontrol — onaylandı**), Headless Chrome CDP (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` — 0 taşma/hata) + `pytest` | Klavye/ekran okuyucu erişilebilirlik ve gerçek dokunmatik cihaz kontrolleri (Aşama 6.6) |
+| **Mekânsal Analiz (`/yonetim/analiz`) ve Bakım Öncelikleri (`/yonetim/oncelikler`)** | Sunucu/istemci RBAC iskelet erişimi (Aşama 6.2) ve backend analiz/R-08 altyapısı (Aşama 6.5.1) | Aşama 6.5.2 ve 6.5.3 frontend geliştirmeleri ve tarayıcı doğrulamaları |
 
-- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Analiz / Teslim Öncesi):** Yerel geliştirme veritabanındaki 4 manuel test bildirimi ve 1 yüklenen fotoğraf doğrulama amacıyla korunmaktadır (`uploads/issues/` Git dışındadır); ileride gerçek yönetici istatistikleri ve mekânsal analiz sonuçlarını etkilememesi için kontrollü temizleme veya `is_synthetic=true` ayrıştırması yapılacaktır.
-- [ ] **Çok Yakın / Örtüşen Bildirim İşaretçilerinin Seçilebilirliği (İleri Değerlendirme):** Birbirine çok yakın veya aynı koordinattaki bildirim işaretçilerinin haritada kolayca seçilebilmesi ilerleyen aşamalarda değerlendirilecektir.
-- [ ] **Aşama 6.5 Başlangıç Onayı ve R-08 Planı:** Aşama 6.5 geliştirmesine geçilmeden önce R-08 (SQL VIEW sentetik veri tutarlılığı) çözümü, `issue_buffers_30m.sld` renk uyumu ve Mekânsal Analiz Merkezi / Bakım Öncelikleri kapsamı için kullanıcı onayı beklenmektedir.
+- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Analiz / Teslim Öncesi):** Yerel geliştirme veritabanındaki 4 manuel geliştirme bildirimi teknik olarak `is_synthetic = false` durumundadır ancak **gerçek kampüs saha verisi olarak değerlendirilmemektedir**. Doğrulama amacıyla geçici olarak korunmakta (`uploads/issues/` içindeki 1 fotoğraf Git dışındadır); teslim öncesinde kontrollü temizleme veya `is_synthetic = true` ayrıştırması yapılacaktır.
+- [ ] **Çok Yakın / Örtüşen Bildirim İşaretçilerinin Seçilebilirliği (İleri Değerlendirme):** Birbirine çok yakın veya aynı koordinattaki bildirim işaretçilerinin haritada kolayca seçilebilirliği takip listesinde korunmaktadır.
+- [ ] **Aşama 6.5.2 Başlangıç Onayı:** Aşama 6.5.1 onaylandı; Aşama 6.5.2 (İnteraktif Mekânsal Analiz Merkezi ve `issue_buffers_30m.sld` renk uyumu) için kullanıcı başlangıç onayı beklenmektedir.
 
 ---
 
@@ -74,8 +71,8 @@
 
 | ID | Risk / İyileştirme | Önem | Hedef Alt Aşama / Azaltma Planı |
 | :---: | :--- | :---: | :--- |
-| **R-08** | **Toplulaştırılmış SQL VIEW'larda sentetik veri tutarsızlığı:** `vw_building_issue_stats`, `vw_issue_density_grid` ile `vw_issue_priority.nearby_open_count` ve `vw_issue_buffers_30m.cluster_size` alt sorguları gerçek ve sentetik kayıtları birlikte hesaplıyor; API'nin varsayılan `include_synthetic=false` kapsamıyla eşleşmiyor | **Yüksek** | **Aşama 6.5 Öncesi Zorunlu** — Mevcut SQL VIEW'lar değiştirilmedi; Aşama 6.4'te `vw_issue_priority` skorları gösterilmedi. 6.5 öncesi kapsam tutarlılığını garanti eden çözüm planlanıp test edilecek |
-| **R-09** | `GET /api/issues` ve `GET /api/admin/issues` yanıtlarında `total_count` eksikliği | Kapandı | **Aşama 6.4'te Çözüldü** — Her iki uç noktaya geriye dönük uyumlu `total_count`, yönetici uç noktasına doğrulanmış `limit`/`offset`/`sort` eklendi ve frontend sayfalamaları güncellendi |
-| **R-10** | Mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 durum ve harita paleti farkı | Düşük (1 SLD Kaldı) | **Yardımcı Katmanlar + `issues_public.sld` Tamamlandı; `issue_buffers_30m.sld` Aşama 6.5'e Açık** — `campus_boundary.sld`, `campus_buildings.sld`, `campus_roads.sld` (`b59208b`) ve `issues_public.sld` (Aşama 6.4) güncellendi. Yalnızca `issue_buffers_30m.sld` tampon bölge renk uyumu Aşama 6.5 kapsamında değerlendirilecek |
-| **R-02** | Esentepe Kampüsü'nde 181 binanın 138'inde (%76.2) OSM bina adı eksik; saha doğrulaması yok | Orta | **Belgelendi** — Arayüzde uydurma isim kullanılmıyor ("İsimsiz bina" / "Kampüs açık alanı") |
-| **R-07** | Çevrimdışı / internet kesintisinde ön yüz ve harita çalışabilirliği | Düşük | **Azaltıldı** — Yerel OpenLayers/Inter/SVG ve GeoServer yedek gösterimi öğrenci ve yönetici haritalarında aktif |
+| **R-08** | Toplulaştırılmış SQL VIEW'larda sentetik veri tutarsızlığı (`vw_building_issue_stats`, `vw_issue_density_grid`, `vw_issue_priority`, `vw_issue_buffers_30m`) | **Kapandı** | **Aşama 6.5.1'de Çözüldü ve Onaylandı** — `005_r08_scoped_spatial_analysis.sql` ile 4 parametrik PostGIS analiz fonksiyonu ve varsayılan `is_synthetic = FALSE` kapsamlı 4 SQL VIEW oluşturuldu; tüm yönetici API'leri kapsam-doğru hâle getirildi ve kalıcı VIEW/fonksiyon eşitlik regresyonu dahil `52/52 pytest` ile doğrulandı |
+| **R-09** | `GET /api/issues` ve `GET /api/admin/issues` yanıtlarında `total_count` eksikliği | Kapandı | **Aşama 6.4'te Çözüldü** |
+| **R-10** | Mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 durum ve harita paleti farkı | Düşük (1 SLD Kaldı) | **Yardımcı Katmanlar (`b59208b`) + `issues_public.sld` (`fe9cadf`) Tamamlandı; `issue_buffers_30m.sld` Aşama 6.5.2'ye Açık** |
+| **R-02** | Esentepe Kampüsü'nde 181 binanın 138'inde (%76.2) OSM bina adı eksik; saha doğrulaması yok | Orta | **Belgelendi** — Arayüzde ve analizlerde uydurma bina adı üretilmiyor |
+| **R-07** | Çevrimdışı / internet kesintisinde ön yüz ve harita çalışabilirliği | Düşük | **Azaltıldı** — Yerel OpenLayers/Inter/SVG ve GeoServer yedek gösterimi aktif |

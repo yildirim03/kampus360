@@ -10,7 +10,7 @@ Tüm uç noktalar `/api/` öneki altındadır ve UTF-8 Türkçe JSON döndürür
 
 - **Oturum Çerezi:** Sunucu imzalı `HttpOnly`, `SameSite=Lax` Flask oturum çerezi kullanılır; kayıt ve giriş sırasında oturum yenilenerek oturum sabitleme (`session fixation`) engellenir.
 - **CSRF Koruması:** Giriş gerektiren tüm durum değiştiren isteklerde (`POST`, `PATCH`, `DELETE`) `X-CSRF-Token` başlığı zorunludur. Geçerli anahtar `/api/auth/login`, `/api/auth/register` veya `/api/auth/me` yanıtındaki `csrf_token` alanından alınır. Eksik veya geçersiz anahtar `403 Forbidden` döndürür.
-- **Sentetik Veri Ayrımı:** `GET /api/issues`, `GET /api/admin/issues`, `GET /api/admin/stats`, `GET /api/admin/priority`, `GET /api/admin/clusters` ve `GET /api/admin/buffer-analysis` uç noktaları varsayılan olarak **`include_synthetic=false`** ile yalnızca gerçek bildirimleri değerlendirir. Sentetik test kayıtları yalnızca `?include_synthetic=true` ile açıkça talep edilirse dahil edilir.
+- **Sentetik Veri Ayrımı:** `GET /api/issues`, `GET /api/admin/issues`, `GET /api/admin/stats`, `GET /api/admin/priority`, `GET /api/admin/clusters`, `GET /api/admin/buffer-analysis` ve tüm `GET /api/admin/analysis/*` uç noktaları varsayılan olarak **`include_synthetic=false`** (`scope: "real_only"`) ile yalnızca gerçek bildirimleri değerlendirir. Sentetik test kayıtları yalnızca `?include_synthetic=true` (`scope: "real_and_synthetic"`) ile açıkça talep edilirse dahil edilir; R-08 çözümüyle toplulaştırma, komşuluk sayımı (`nearby_open_count`, `cluster_size`) ve yoğunluk ızgarası da seçilen kapsamdan hesaplanır.
 - **Kişisel Veri Koruması:** Kamusal bildirim listesi, detay ve GeoServer proxy uç noktaları başka kullanıcıların e-posta adreslerini, tam adlarını veya parola özetlerini asla döndürmez.
 
 ---
@@ -62,12 +62,16 @@ Tüm `/api/admin/*` uç noktaları **`admin` rolü** gerektirir (anonim -> `401`
 
 | Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
 | :--- | :--- | :---: | :---: | :--- |
-| `GET` | `/api/admin/issues` | Yönetici | Hayır | Çoklu filtreli (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`), sayfalı (`limit` 1–250, `offset` ≥ 0) ve sıralamalı (`sort`: `priority` [varsayılan], `newest`, `oldest` + `id` tie-breaker) bildirim listesi; dönen `count` ve filtrelenmiş toplam `total_count` (`date_from > date_to` -> `400`) |
+| `GET` | `/api/admin/issues` | Yönetici | Hayır | Çoklu filtreli (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`), sayfalı (`limit` 1–250, `offset` ≥ 0) ve sıralamalı (`sort`: `priority` [varsayılan], `newest`, `oldest` + `id` tie-breaker) bildirim listesi; dönen `count` ve filtrelenmiş toplam `total_count` (`date_from > date_to` -> `400`). `priority_score`/`priority_level` ve `sort=priority` aktif `include_synthetic` kapsamıyla `fn_issue_priority` üzerinden hesaplanır |
 | `PATCH` | `/api/admin/issues/<id>/status` | Yönetici | **Evet** | Bildirim durumunu (`open`, `in_review`, `planned`, `resolved`, `rejected`) günceller ve `issue_status_history` kaydı ekler (`200`) |
 | `GET` | `/api/admin/stats` | Yönetici | Hayır | Durum, kategori ve bina bazında özet istatistikler (varsayılan `include_synthetic=false`) |
-| `GET` | `/api/admin/priority` | Yönetici | Hayır | Mevcut `vw_issue_priority` VIEW üzerinden açıklanabilir bakım önceliği sıralaması (resmî üniversite değerlendirmesi değildir) |
-| `GET` | `/api/admin/clusters` | Yönetici | Hayır | Mevcut `vw_nearby_similar_pairs` VIEW üzerinden ≤ 30 m benzer açık sorun çiftleri |
-| `GET` | `/api/admin/buffer-analysis` | Yönetici | Hayır | `lon`, `lat`, `radius_m` (5–300 m) parametreleriyle mevcut `fn_issues_within_buffer` tampon analizi |
+| `GET` | `/api/admin/priority` | Yönetici | Hayır | `fn_issue_priority(include_synthetic)` üzerinden kapsam-tutarlı açıklanabilir bakım önceliği sıralaması (`campus_code`, `scope`, `total_count`, `score_breakdown`; resmî üniversite değerlendirmesi değildir) |
+| `GET` | `/api/admin/clusters` | Yönetici | Hayır | `vw_nearby_similar_pairs` üzerinden ≤ 30 m benzer aktif sorun çiftleri; geriye dönük uyumlu `location_1`, `location_2`, `status_1`, `status_2`, `color_hex` ve `EPSG:4326` `LineString` `geometry` alanlarını içerir |
+| `GET` | `/api/admin/buffer-analysis` | Yönetici | Hayır | `lon`, `lat`, `radius_m` (5–300 m) parametreleriyle `EPSG:32636` metrik tampon analizi (`fn_issues_within_buffer`); `buffer_geometry` (`EPSG:4326` GeoJSON `Polygon`), `area_m2`, `in_campus`, `scope`, `total_count` ve konumlu bildirim listesi döner |
+| `GET` | `/api/admin/analysis/points` | Yönetici | Hayır | Isı haritası ve nokta analizleri için kapsam-doğru `EPSG:4326` GeoJSON `FeatureCollection` (`include_synthetic`, `status` [`all`/`active`/durum], `category_code`, `building_id`, `date_from`, `date_to`). Üst sınır `5000`; `total_count`, `returned_count` ve `truncated` açıkça döndürülür |
+| `GET` | `/api/admin/analysis/density-grid` | Yönetici | Hayır | `fn_issue_density_grid(include_synthetic)` üzerinden 100 m × 100 m (`EPSG:32636` kırpılmış) yoğunluk ızgarası `EPSG:4326` GeoJSON `FeatureCollection` (`only_non_empty` opsiyonel, `summary` özet metrikleri) |
+| `GET` | `/api/admin/analysis/building-stats` | Yönetici | Hayır | `fn_building_issue_stats(include_synthetic)` üzerinden tüm kampüs binalarının (0 değerli binalar dahil; `only_with_issues` opsiyonel) `EPSG:4326` GeoJSON `FeatureCollection` ve `summary` istatistikleri |
+| `GET` | `/api/admin/analysis/buffers` | Yönetici | Hayır | `fn_issue_buffers_30m(include_synthetic)` üzerinden aktif bildirimlerin 30 m metrik tampon poligonları (`EPSG:4326` GeoJSON `FeatureCollection`; `category_code`, `min_cluster_size` ≥ 1, `cluster_size_includes_self: true`, `area_m2`, `center`) |
 
 ---
 

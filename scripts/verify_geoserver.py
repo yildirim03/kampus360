@@ -124,9 +124,11 @@ def main() -> int:
     # 4. CQL_FILTER doğrulamaları (WFS + WMS)
     cql_tests = [
         ("vw_issues_public", "status='open'", "status", "open"),
-        ("vw_issues_public", "category_code='lighting'", "category_code", "lighting"),
-        ("vw_issue_priority", "priority_level='high'", "priority_level", "high"),
+        ("vw_issues_public", "is_synthetic=false", "is_synthetic", False),
+        ("vw_issue_priority", "priority_score > 0", None, None),
         ("vw_building_issue_stats", "open_issue_count > 0", None, None),
+        ("vw_issue_buffers_30m", "cluster_size >= 1", None, None),
+        ("vw_issue_density_grid", "open_issue_count > 0", None, None),
     ]
     cql_results: dict[str, int] = {}
     for lyr, cql, prop, expected_val in cql_tests:

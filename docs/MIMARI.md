@@ -114,14 +114,14 @@ kampus360/
 
 > **Önemli Tasarım Ayrıntısı:** `issues.is_synthetic` (`BOOLEAN DEFAULT FALSE`) alanı, geliştirme ve sunum testlerinde üretilen sentetik kayıtların gerçek kayıtlardan veri tabanı düzeyinde açıkça ayrılmasını sağlar.
 
-### 4.3. Planlanan PostGIS SQL `VIEW` Yapıları
-1. **`vw_issues_detailed`:** Bildirimlerin kategori adı, ağırlığı, durum bilgisi, destek sayısı, ilişkili bina adı ve konumuyla zenginleştirilmiş görünümü (GeoServer WMS/WFS ana sorun katmanı).
-2. **`vw_building_issue_stats`:** Bina poligonlarıyla birleştirilmiş açık/toplam bildirim sayısı, toplam destek ve baskın sorun kategorisi (bina bazlı tematik haritalama ve istatistikler için).
-3. **`vw_issue_priority`:** Açık bildirimler için açıklanabilir bakım önceliği skoru görünümü.
-   - Örnek başlangıç formülü (Aşama 4'te kalibre edilecek):
-     `priority_score = (category_weight * 20) + (support_count * 5) + (nearby_open_count * 10) + LEAST(open_days, 30) * 1.5`
-   - Her bileşen ayrı sütun olarak da döndürülerek karar destek şeffaflığı sağlanır.
-4. **`vw_nearby_issue_clusters` (veya parametreli analiz sorgusu):** Belirlenen yarıçap (varsayılan 30 m) içindeki aynı kategorili açık bildirim çiftlerini/kümelerini belirler.
+### 4.3. Uygulanan PostGIS Analiz Fonksiyonları ve SQL `VIEW` Yapıları (`003`, `004`, `005`)
+1. **`vw_issues_public`:** Kişisel veriden arındırılmış satır bazlı sorun katmanı (`is_synthetic` sütunuyla CQL filtrelemeye açık).
+2. **`fn_building_issue_stats(p_include_synthetic)` / `vw_building_issue_stats`:** Bina poligonlarıyla birleştirilmiş kapsam-doğru toplam, aktif, çözülen bildirim sayısı, toplam destek ve baskın kategori (VIEW varsayılan olarak `is_synthetic = FALSE` döndürür; bildirimsiz binalar sıfır değerlerle korunur).
+3. **`fn_issue_density_grid(p_include_synthetic)` / `vw_issue_density_grid`:** `EPSG:32636` üzerinde 100 m × 100 m kampüs sınırına kırpılmış ızgara; kenar/köşe çift sayımını önleyen deterministik tek-hücre ataması (`DISTINCT ON (issue_id)`).
+4. **`fn_issue_priority(p_include_synthetic)` / `vw_issue_priority`:** Aktif bildirimler (`open`, `in_review`, `planned`) için açıklanabilir bakım önceliği skoru (`category_score = priority_weight * 15`, `support_score = MIN(support_count, 20) * 3`, `nearby_repeat_score = MIN(nearby_open_count, 10) * 8`, `age_score = MIN(open_days, 30)`; eşikler `high >= 110`, `medium >= 65`, `low < 65`). `nearby_open_count` kendisini hariç tutarak yalnızca seçilen kapsamdaki aynı kampüs/kategori aktif kayıtları (≤ 30 m `geography`) sayar.
+5. **`fn_issue_buffers_30m(p_include_synthetic)` / `vw_issue_buffers_30m`:** Aktif bildirimlerin `EPSG:32636` 30 m metrik tampon poligonları ve merkez dahil kapsam-doğru `cluster_size` değeri.
+6. **`vw_nearby_similar_pairs`:** `i1.id < i2.id` koşuluyla tekrarsız ≤ 30 m benzer aktif sorun çiftleri (`has_synthetic` bayrağıyla).
+7. **Fonksiyon Erişim Kısıtı:** Dört parametrik analiz fonksiyonunda `PUBLIC` ve `kampus360_geoserver` için `EXECUTE` yetkisi kaldırılmıştır; GeoServer yalnızca izinli 8 VIEW/tablo üzerinden salt okunur `SELECT` yapar, yönetici analiz API'leri (`kampus360_app`) parametrik kapsamı güvenli biçimde sorgular.
 
 ---
 
@@ -154,7 +154,8 @@ kampus360/
   - `/api/campus/config` — Aktif kampüs kapsamı, merkez koordinatı, kategoriler
   - `/api/issues` (`GET`, `POST`), `/api/issues/<id>` (`GET`), `/api/issues/<id>/support` (`POST`, `DELETE`), `/api/issues/nearby` (`GET`)
   - `/api/uploads/<filename>` (`GET`) — Güvenli fotoğraf sunumu
-  - `/api/admin/issues/<id>/status` (`PATCH`), `/api/admin/stats`, `/api/admin/priority`, `/api/admin/clusters`
+  - `/api/admin/issues` (`GET`, `total_count`/sayfalama/`sort`), `/api/admin/issues/<id>/status` (`PATCH`), `/api/admin/stats`, `/api/admin/priority`, `/api/admin/clusters`, `/api/admin/buffer-analysis`
+  - `/api/admin/analysis/points`, `/api/admin/analysis/density-grid`, `/api/admin/analysis/building-stats`, `/api/admin/analysis/buffers` (yönetici RBAC, `EPSG:4326` GeoJSON, kapsam-doğru R-08)
 
 ---
 

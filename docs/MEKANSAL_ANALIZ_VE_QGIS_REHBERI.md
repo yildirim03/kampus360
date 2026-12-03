@@ -16,21 +16,34 @@ Bu belge, Kampüs360 sisteminde **PostGIS 3.4.2** ile gerçekleştirilen mekâns
 
 ## 2. PostGIS Mekânsal Analiz Fonksiyonları ve SQL VIEW'lar
 
-Tüm analizler [db/migrations/003_spatial_analysis_views.sql](../db/migrations/003_spatial_analysis_views.sql) ve [004_geoserver_boundary_view.sql](../db/migrations/004_geoserver_boundary_view.sql) içinde tanımlıdır:
+Tüm analizler [db/migrations/003_spatial_analysis_views.sql](../db/migrations/003_spatial_analysis_views.sql), [004_geoserver_boundary_view.sql](../db/migrations/004_geoserver_boundary_view.sql) ve R-08 kapsam tutarlılığını sağlayan [005_r08_scoped_spatial_analysis.sql](../db/migrations/005_r08_scoped_spatial_analysis.sql) içinde tanımlıdır:
 
-| Nesne Adı | Tür | Kullanılan PostGIS Fonksiyonları | Amaç |
+| Nesne Adı | Tür | Kapsam / PostGIS İşlemi | Amaç |
 | :--- | :--- | :--- | :--- |
 | `fn_is_point_in_campus` | Fonksiyon | `ST_Covers`, `ST_SetSRID`, `ST_MakePoint` | Bildirim konumunun aktif kampüs sınırı içinde olduğunu doğrulama |
 | `fn_find_nearest_building` | Fonksiyon | `ST_Intersects`, `ST_DWithin(...::geography)`, `ST_Distance(...::geography)` | Bildirimin içinde bulunduğu (`inside`, 0 m) veya ≤ 50 m yakınındaki (`nearby`) en yakın kampüs binasını bulma |
-| `fn_find_nearby_similar_issues` | Fonksiyon | `ST_DWithin(...::geography)`, `ST_Distance(...::geography)` | 30 m yarıçap içindeki aynı kategorili açık bildirimleri tespit etme (mükerrer bildirimi önleme) |
+| `fn_find_nearby_similar_issues` | Fonksiyon | `ST_DWithin(...::geography)`, `ST_Distance(...::geography)` | 30 m yarıçap içindeki aynı kategorili aktif (`open`, `in_review`, `planned`) bildirimleri tespit etme |
 | `fn_issues_within_buffer` | Fonksiyon | `ST_Transform(..., 32636)`, `ST_Buffer`, `ST_Intersects`, `ST_Distance` | Seçilen nokta çevresinde belirtilen metre yarıçaplı tampon bölge içindeki tüm sorunları bulma |
+| `fn_building_issue_stats(p_include_synthetic)` | Fonksiyon (R-08) | `FALSE`: yalnız gerçek / `TRUE`: gerçek + sentetik; `LEFT JOIN` + baskın kategori | Kapsam-doğru bina bazlı toplam, aktif, çözülen, destek sayısı ve baskın kategori (bildirimsiz binalar 0 değerle korunur) |
+| `fn_issue_density_grid(p_include_synthetic)` | Fonksiyon (R-08) | `ST_SquareGrid(100.0, ...32636)` + `DISTINCT ON (issue_id)` deterministik tek-hücre ataması | 100 m × 100 m kırpılmış hücrelerde kenar/köşe çift sayımı olmadan kapsam-doğru yoğunluk analizi |
+| `fn_issue_priority(p_include_synthetic)` | Fonksiyon (R-08) | `ST_DWithin(...::geography, 30.0)` (kendisi hariç, yalnız aynı kapsamda aktif kayıtlar) | Açıklanabilir bakım önceliği skoru ve sınıfı (`high`/`medium`/`low`; `resolved`/`rejected` hariç) |
+| `fn_issue_buffers_30m(p_include_synthetic)` | Fonksiyon (R-08) | `ST_Buffer(..., 30.0)` (`EPSG:32636` -> `4326`), `cluster_size` (merkez dahil) | Aktif bildirimlerin 30 m metrik tampon poligonları (~2827 m²) ve kapsam-doğru küme büyüklüğü |
 | `vw_campus_boundary` | SQL VIEW | `geometry(MultiPolygon, 4326)` | GeoServer için tek geometrili aktif kampüs sınırı |
-| `vw_issues_public` | SQL VIEW | `geometry(Point, 4326)` | Kişisel veriden (`user_id`, `email`, `full_name`, `photo_path`, `title`, `description`) arındırılmış kamusal sorun harita katmanı |
-| `vw_building_issue_stats` | SQL VIEW | `LEFT JOIN` + `FILTER` + `MultiPolygon` | Bina bazında toplam/açık/çözülmüş bildirim sayısı, toplam destek ve baskın kategori |
-| `vw_issue_priority` | SQL VIEW | `ST_DWithin(...::geography, 30.0)` | Açık bildirimler için açıklanabilir bakım önceliği skoru ve sınıfı (`high`/`medium`/`low`) |
-| `vw_issue_buffers_30m` | SQL VIEW | `ST_Transform(..., 32636)`, `ST_Buffer(..., 30.0)`, `ST_Transform(..., 4326)` | Açık bildirimlerin 30 m metrik etki/benzerlik tampon poligonları (~2827 m²) |
-| `vw_issue_density_grid` | SQL VIEW | `ST_SquareGrid(100.0, ...)`, `ST_Intersection`, `ST_Intersects` | Kampüsü 100 m × 100 m metrik karelere bölen mekânsal sorun yoğunluk analizi |
-| `vw_nearby_similar_pairs` | SQL VIEW | `ST_DWithin(...::geography, 30.0)`, `ST_Distance` | Yönetici paneli için ≤ 30 m mesafedeki benzer açık sorun çiftleri |
+| `vw_issues_public` | SQL VIEW | Satır bazlı (`is_synthetic` sütununu içerir; CQL ile filtrelenebilir) | Kişisel veriden arındırılmış kamusal sorun katmanı |
+| `vw_building_issue_stats` | SQL VIEW (R-08) | Varsayılan `is_synthetic = FALSE` (`fn_building_issue_stats(FALSE)` eşleniği) | GeoServer/QGIS için gerçek veri kapsamlı bina bazlı istatistikler |
+| `vw_issue_priority` | SQL VIEW (R-08) | Varsayılan `is_synthetic = FALSE` (`fn_issue_priority(FALSE)` eşleniği) | GeoServer/QGIS için gerçek veri kapsamlı bakım önceliği göstergesi |
+| `vw_issue_buffers_30m` | SQL VIEW (R-08) | Varsayılan `is_synthetic = FALSE` (`fn_issue_buffers_30m(FALSE)` eşleniği) | GeoServer/QGIS için gerçek veri kapsamlı 30 m tampon bölgeler (`cluster_size` merkez dahil) |
+| `vw_issue_density_grid` | SQL VIEW (R-08) | Varsayılan `is_synthetic = FALSE` (`fn_issue_density_grid(FALSE)` eşleniği) | GeoServer/QGIS için gerçek veri kapsamlı 100 m × 100 m yoğunluk ızgarası |
+| `vw_nearby_similar_pairs` | SQL VIEW | `i1.id < i2.id`, aktif durumlar, ≤ 30 m, `has_synthetic` bayrağı | Tekrarsız (A-B / B-A olmadan) benzer aktif sorun çiftleri |
+
+### 2.1. Veri Kapsamı, Aktif Durum ve Güvenlik Kuralları (R-08)
+
+- **Aktif / Açık Bildirim Tanımı:** Mekânsal analizlerde, komşuluk hesabında (`nearby_open_count`, `cluster_size`), benzer çiftlerde ve bakım önceliğinde aktif bildirimler yalnızca `open`, `in_review` ve `planned` durumlarıdır; `resolved` ve `rejected` kayıtlar hariç tutulur.
+- **`vw_issues_public` ile Analiz VIEW'larının Kapsam İlişkisi:** `vw_issues_public` satır bazlı olduğundan hem gerçek (`is_synthetic = false`) hem sentetik (`is_synthetic = true`) kayıtları taşır ve GeoServer/QGIS'te `is_synthetic=false` filtresiyle süzülebilir. Buna karşılık toplulaştırılmış veya komşuluk hesaplı dört analiz VIEW'ı (`vw_building_issue_stats`, `vw_issue_density_grid`, `vw_issue_priority`, `vw_issue_buffers_30m`) toplama sonrası CQL ile yeniden hesaplanamayacağı için varsayılan olarak **yalnızca gerçek kayıtları (`is_synthetic = FALSE`)** içerir. Bu nedenle `vw_issues_public` katmanı analiz VIEW'larıyla karşılaştırılırken `is_synthetic=false` filtresi uygulanmalıdır.
+- **Tampon `cluster_size` Kuralı:** `fn_issue_buffers_30m` ve `vw_issue_buffers_30m` içindeki `cluster_size` değerine merkez bildirim dahildir (tek başına aktif kayıt = `1`, 30 m içinde 1 benzer aktif komşu varsa = `2`). `fn_issue_priority.nearby_open_count` ise merkez bildirimin **kendisini hariç tutar** (tek başına aktif kayıt = `0`).
+- **Izgara Sınırında Çift Sayım Engeli:** `fn_issue_density_grid` ve `vw_issue_density_grid` içinde `EPSG:32636` uzayında `DISTINCT ON (issue_id)` ile önce yarı-açık `[i*100, (i+1)*100) × [j*100, (j+1)*100)` hücresi, kampüs sınırında kırpılmışsa en küçük `(grid_i, grid_j, cell_id)` hücresi seçilerek her bildirimin deterministik biçimde yalnızca bir hücrede sayılması garanti edilir.
+- **En Az Yetki ve GeoServer Kısıtı:** `fn_building_issue_stats`, `fn_issue_density_grid`, `fn_issue_priority` ve `fn_issue_buffers_30m` fonksiyonlarında `PUBLIC` ve `kampus360_geoserver` rollerinin `EXECUTE` yetkisi kaldırılmıştır. GeoServer yalnızca izinli 8 katman/VIEW üzerinden salt okunur `SELECT` yapar; yönetici API'leri ise gerçek + sentetik kapsamı (`include_synthetic=true`) yetkili uygulama rolü (`kampus360_app`) aracılığıyla bu fonksiyonlardan okur.
+- **Yedekleme ve Geri Dönüş Yöntemi:** Şema/migration değişiklikleri öncesinde proje deposu dışındaki `0700` izinli bir dizine (ör. `~/kampus360_backups/`) `pg_dump -Fc` biçiminde veritabanı yedeği ve GeoServer çalışma alanı arşivi alınır (`chmod 600`); gerektiğinde `pg_restore` veya `003`/`004` VIEW tanımlarıyla güvenli geri dönüş sağlanır. Yedek dosyaları asla Git deposuna eklenmez.
 
 ---
 
@@ -91,3 +104,9 @@ Sınıfta canlı sunum sırasında **Windows QGIS 3.44.15** üzerinde PostGIS + 
   1. **Katman → Katman Ekle → WMS/WMTS Katmanı Ekle** -> **Yeni** -> URL: `http://127.0.0.1:8080/geoserver/kampus360/wms` -> **Bağlan**.
   2. `vw_issue_priority` veya `vw_issues_public` katmanını ekleyin; GeoServer SLD stillerinin doğrudan yüklendiğini gösterin.
   3. Aynı şekilde **WFS / OGC API - Features Katmanı Ekle** -> URL: `http://127.0.0.1:8080/geoserver/kampus360/wfs` ile öznitelik tablosunun açıldığını, ancak `users`/`email`/`photo_path` gibi hiçbir kişisel bilginin yer almadığını ve WFS'nin salt okunur olduğunu gösterin.
+
+### Uygulama 5 — QGIS'te Sentetik Akademik Sunum Verisiyle Güvenli Gösterim
+- `vw_building_issue_stats`, `vw_issue_density_grid`, `vw_issue_priority` ve `vw_issue_buffers_30m` görünümleri R-08 kapsamında varsayılan olarak yalnızca gerçek kayıtları (`is_synthetic = FALSE`) döndürür; `kampus360_geoserver` rolüne parametrik analiz fonksiyonlarını çalıştırma yetkisi verilmez.
+- Akademik sunumda sentetik test verileriyle (`is_synthetic = TRUE`) birlikte analiz katmanlarını QGIS'te göstermek için iki güvenli yöntem kullanılır:
+  1. **Yönetici Analiz API GeoJSON Çıktısı (Önerilen):** Yönetici oturumu ile `/api/admin/analysis/building-stats?include_synthetic=true`, `/density-grid?include_synthetic=true`, `/buffers?include_synthetic=true` veya `/points?include_synthetic=true` uç noktalarından alınan standart `EPSG:4326` GeoJSON çıktısını QGIS'e geçici vektör katmanı olarak yüklemek (her yanıt `scope: "real_and_synthetic"` bilgisi taşır).
+  2. **QGIS Katman Filtresi (`vw_issues_public`):** Salt okunur `kampus360_geoserver` bağlantısıyla eklenen `vw_issues_public` katmanına `"is_synthetic" = true` veya `"is_synthetic" = false` filtresi uygulayarak gerçek/sentetik ayrımını canlı göstermek. (Yerel geliştirme veritabanındaki 4 manuel test bildiriminin teknik olarak `is_synthetic = false` olduğu, ancak gerçek kampüs saha verisi olarak değerlendirilmediği sunumda açıkça belirtilir.)
