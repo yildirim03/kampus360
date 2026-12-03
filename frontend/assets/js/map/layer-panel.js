@@ -29,6 +29,8 @@ export function mountLayerPanel({
   toggleBtn,
   campusMap,
   namedBuildingCount = 0,
+  includeIssuesOverlay = true,
+  onUserLayerToggle = null,
 }) {
   if (!panelEl || !campusMap) return null;
 
@@ -42,12 +44,16 @@ export function mountLayerPanel({
   });
 
   const rows = [
-    {
-      id: "issuesOverlay",
-      label: "Sorun Bildirimleri",
-      hint: "Aktif filtrelere uyan kayıtlı kampüs bildirimleri",
-      checked: true,
-    },
+    ...(includeIssuesOverlay
+      ? [
+          {
+            id: "issuesOverlay",
+            label: "Sorun Bildirimleri",
+            hint: "Aktif filtrelere uyan kayıtlı kampüs bildirimleri",
+            checked: true,
+          },
+        ]
+      : []),
     {
       id: "osm",
       label: "OpenStreetMap Altlık",
@@ -103,6 +109,7 @@ export function mountLayerPanel({
     closeBtn,
   ]);
 
+  const checkboxes = new Map();
   const list = el("div", { className: "layer-panel-list" });
   rows.forEach((row) => {
     const inputId = `layer-toggle-${row.id}`;
@@ -112,8 +119,12 @@ export function mountLayerPanel({
       className: "layer-checkbox",
     });
     checkbox.checked = row.checked;
+    checkboxes.set(row.id, checkbox);
     checkbox.addEventListener("change", () => {
       campusMap.setLayerVisible(row.id, checkbox.checked);
+      if (typeof onUserLayerToggle === "function") {
+        onUserLayerToggle(row.id, checkbox.checked);
+      }
     });
 
     const itemEl = el("label", { className: "layer-row", for: inputId }, [
@@ -127,26 +138,29 @@ export function mountLayerPanel({
     list.appendChild(itemEl);
   });
 
-  // 5 Bildirim Durumu Lejantı (UI_UX_TASARIM.md §2.3)
-  const statusLegend = el("div", { className: "layer-status-legend" }, [
-    el("div", { className: "layer-status-legend-title", text: "Bildirim Durum İşaretçileri" }),
-    el(
-      "div",
-      { className: "layer-status-legend-grid" },
-      Object.values(ISSUE_STATUSES).map((st) =>
-        el("span", { className: "layer-status-chip" }, [
-          el("span", {
-            className: "layer-status-dot",
-            style: `background-color: ${st.accent};`,
-            "aria-hidden": "true",
-          }),
-          el("span", { text: st.label }),
-        ])
-      )
-    ),
-  ]);
-
-  panelEl.append(header, list, statusLegend);
+  // 5 Bildirim Durumu Lejantı (yalnızca bildirim katmanı aktifse göster)
+  if (includeIssuesOverlay) {
+    const statusLegend = el("div", { className: "layer-status-legend" }, [
+      el("div", { className: "layer-status-legend-title", text: "Bildirim Durum İşaretçileri" }),
+      el(
+        "div",
+        { className: "layer-status-legend-grid" },
+        Object.values(ISSUE_STATUSES).map((st) =>
+          el("span", { className: "layer-status-chip" }, [
+            el("span", {
+              className: "layer-status-dot",
+              style: `background-color: ${st.accent};`,
+              "aria-hidden": "true",
+            }),
+            el("span", { text: st.label }),
+          ])
+        )
+      ),
+    ]);
+    panelEl.append(header, list, statusLegend);
+  } else {
+    panelEl.append(header, list);
+  }
 
   const setOpen = (open) => {
     panelEl.hidden = !open;
@@ -177,7 +191,12 @@ export function mountLayerPanel({
     }
   });
 
-  return { setOpen };
+  const syncLayerCheckbox = (layerId, checked) => {
+    const cb = checkboxes.get(layerId);
+    if (cb) cb.checked = Boolean(checked);
+  };
+
+  return { setOpen, syncLayerCheckbox };
 }
 
 export function mountMapLegend(containerEl) {

@@ -289,7 +289,7 @@ Sentetik veri ayrımı tüm analizlerde korunur. GeoServer katmanlarında sentet
 
 ## 5. Kartografik tasarım
 
-Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlanır. Harita altlığı sade; tematik katmanlar okunaklı olmalıdır. R-10 harita sembolojisi revizyonu kapsamında yardımcı kampüs referans katmanları (kampüs sınırı, binalar, araç ve yaya yolları) kullanıcı onayıyla dengeli kartografik palete geçirilmiş, Aşama 6.4 kapsamında `issues_public.sld` beş durum rengi §2.3 ile eşleştirilip GeoServer'a yayımlanmıştır. `issue_buffers_30m.sld` tampon bölge renk uyumu ise Aşama 6.5 kapsamında ayrıca değerlendirilecektir.
+Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlanır. Harita altlığı sade; tematik katmanlar okunaklı olmalıdır. R-10 harita sembolojisi revizyonu kapsamında yardımcı kampüs referans katmanları (`b59208b`), `issues_public.sld` beş durum rengi (`fe9cadf`) ve `issue_buffers_30m.sld` yumuşak mavi tampon paleti (`#60A5FA` / `#2563EB`, Aşama 6.5.2) GeoServer'a yayımlanarak tüm SLD dosyalarıyla tam tutarlılık sağlanmıştır.
 
 | Katman | Onaylı / Önerilen renk ve biçim |
 | --- | --- |
@@ -298,7 +298,7 @@ Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlan�
 | Araç yolları *(onaylandı)* | `#C9A36A`, sıcak toprak-kum çizgi (`2.4 px`) |
 | Yaya yolları *(onaylandı)* | `#459B85`, yumuşak yeşil-camgöbeği kesikli çizgi (`1.8 px`, `5 3`) |
 | Bildirim noktaları | Durum paleti; kontrastlı kontur ve seçili işaretçi vurgusu |
-| Tampon bölgeler | `#60A5FA`, yarı saydam dolgu ve görünür sınır |
+| Tampon bölgeler *(uygulandı — 6.5.2)* | `#60A5FA` (%20–25 yarı saydam dolgu), `#2563EB` kenarlık (`cluster_size >= 2` düz `2.2 px`, tekil kesikli `1.6 px`) |
 | Bina istatistikleri / yoğunluk ızgarası | Düşükten yükseğe sıralı renk ölçeği; sıfır ve veri yok ayrı |
 | Isı haritası | Açık sarı → turuncu → koyu kırmızı; düşükten yüksek yoğunluğa |
 | Bakım önceliği | Mevcut skor aralığına uygun sıralı semboloji ve açıklayıcı lejant |
@@ -441,7 +441,9 @@ Gereksiz sayfa çoğaltma ve büyük tek JavaScript dosyasından kaçınılır. 
 | 6.3.2 | Sorun bildirme, haritada konum seçimi, kampüs kontrolü ve 30 m benzer sorun uyarısı | Gerçek API ile konum/kategori doğrulama ve bildirim oluşturma (tamamlandı) |
 | 6.3.3 | Canlı bildirim listesi, filtreleme, detay, destekleme ve Bildirimlerim ekranı | Liste-harita senkronizasyonu, destekleme ve tarihçe (tamamlandı) |
 | 6.4 | Yönetici genel bakış, bildirim yönetimi, R-09 sayfalama ve `issues_public.sld` uyumu | Filtre/harita senkronizasyonu, durum güncelleme, tarihçe ve R-08 şeffaflığı (tamamlandı ve onaylandı; mevcut UI/UX tasarımı korunur) |
-| 6.5 | Mekânsal analiz merkezi ve bakım öncelikleri | 6 analiz ailesi, lejant, metrik hesap ve veri kapsamı doğrulaması |
+| 6.5.1 | Mekânsal analiz altyapısı, R-08 çözümü ve yönetici analiz API'leri | `005` migration, 4 parametrik PostGIS fonksiyonu, VIEW eşitliği ve 52/52 test (tamamlandı — `b2c8f52`) |
+| 6.5.2 | İnteraktif Mekânsal Analiz Merkezi (`/yonetim/analiz`) ve R-10 `issue_buffers_30m.sld` | 6 analiz ailesi, dinamik lejant, etkileşimli metrik tampon, veri kapsamı, 20 manuel kontrol ve 5 çözünürlük doğrulaması (tamamlandı ve onaylandı) |
+| 6.5.3 | Bakım öncelikleri ekranı (`/yonetim/oncelikler`) ve karar destek bağlantısı | Öncelik tablosu, skor bileşenleri, harita odaklama (planlandı) |
 | 6.6 | Responsive, erişilebilirlik, hata durumları ve entegrasyon kontrolleri | Masaüstü/mobil, regresyon ve görsel onay |
 
 Her alt aşama sonunda değişen dosyalar, uygulanan kararlar, test çıktıları ve açık sorunlar raporlanır. Kullanıcı onayı olmadan bir sonraki alt aşamaya geçilmemesi önerilir. Aşama 7 ve 8 ayrı proje aşamaları olarak korunur. `AGENTS.md` uyarınca onaysız commit, push, merge veya yeni paket kurulumu yapılmaz.

@@ -27,42 +27,149 @@
           <h1 class="admin-topbar-title">Mekânsal Analiz Merkezi</h1>
         </div>
         <div class="admin-topbar-right">
-          <span class="scope-pill">Sentetik test verisi: Kapalı</span>
+          <button
+            type="button"
+            id="admin-synthetic-toggle"
+            class="scope-pill scope-toggle"
+            aria-pressed="false"
+            title="Sentetik test kayıtlarını tüm mekânsal analizlere dahil et veya hariç tut"
+          >
+            <span class="scope-toggle-dot" aria-hidden="true"></span>
+            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+          </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
-      <main id="main-content" class="admin-content">
+      <main id="main-content" class="admin-content analysis-main">
+        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-3);">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+          <span>
+            Sentetik test kayıtları tüm mekânsal analizlere dahil edildi (Gerçek + Test kapsamı). Hesaplamalar kapsam-doğru PostGIS analiz API'leri üzerinden yapılır; öğrenci haritasının varsayılan kapsamı değişmez.
+          </span>
+        </div>
+
         <div class="analysis-workspace">
-          <aside class="analysis-panel" aria-label="Mekânsal analiz türleri">
-            <div>
-              <h2 style="font-size: var(--text-md);">Analiz Türü</h2>
-              <div class="analysis-option-list" role="radiogroup" aria-label="Analiz seçimi">
-                <label class="analysis-option"><input type="radio" name="analysis" value="heatmap" checked disabled><span>Isı haritası</span></label>
-                <label class="analysis-option"><input type="radio" name="analysis" value="grid" disabled><span>100 m yoğunluk ızgarası</span></label>
-                <label class="analysis-option"><input type="radio" name="analysis" value="buildings" disabled><span>Bina analizi</span></label>
-                <label class="analysis-option"><input type="radio" name="analysis" value="buffer" disabled><span>Tampon bölge (30 m / etkileşimli)</span></label>
-                <label class="analysis-option"><input type="radio" name="analysis" value="clusters" disabled><span>Benzer çiftler (≤ 30 m)</span></label>
-                <label class="analysis-option"><input type="radio" name="analysis" value="priority" disabled><span>Bakım önceliği</span></label>
+          <aside class="analysis-panel" aria-label="Mekânsal analiz kontrol paneli">
+            <section class="analysis-block" aria-labelledby="analysis-type-heading">
+              <div class="analysis-block-head">
+                <h2 id="analysis-type-heading" class="analysis-block-title">Analiz Türü</h2>
+                <span id="analysis-scope-tag" class="analysis-scope-chip">Yalnızca gerçek</span>
               </div>
-            </div>
-            <div class="alert alert-info" role="status">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-              <span>6 analiz ailesi ve sentetik veri kapsam uyumu Aşama 6.5'te etkinleştirilecektir.</span>
-            </div>
+              <div class="analysis-option-list" role="radiogroup" aria-label="Mekânsal analiz seçimi">
+                <label class="analysis-option">
+                  <input type="radio" name="analysis" value="heatmap" checked>
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-flame"></use></svg>
+                  <span>Isı haritası</span>
+                </label>
+                <label class="analysis-option">
+                  <input type="radio" name="analysis" value="grid">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-grid-3x3"></use></svg>
+                  <span>100 m yoğunluk ızgarası</span>
+                </label>
+                <label class="analysis-option">
+                  <input type="radio" name="analysis" value="buildings">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-building"></use></svg>
+                  <span>Bina bazlı analiz</span>
+                </label>
+                <label class="analysis-option">
+                  <input type="radio" name="analysis" value="buffer">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-circle-dot"></use></svg>
+                  <span>Tampon bölge (30 m / etkileşimli)</span>
+                </label>
+                <label class="analysis-option">
+                  <input type="radio" name="analysis" value="clusters">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
+                  <span>Benzer sorun çiftleri (≤ 30 m)</span>
+                </label>
+                <label class="analysis-option">
+                  <input type="radio" name="analysis" value="priority">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chart-column"></use></svg>
+                  <span>Bakım önceliği haritası</span>
+                </label>
+              </div>
+            </section>
+
+            <section id="analysis-description" class="analysis-desc-box" aria-live="polite"></section>
+
+            <section class="analysis-block" aria-label="Analiz parametreleri">
+              <h3 class="analysis-sub-title">Parametreler</h3>
+              <div id="analysis-params" class="analysis-params"></div>
+            </section>
+
+            <div id="analysis-feedback" class="analysis-feedback" aria-live="polite"></div>
+
+            <section class="analysis-block" aria-label="Sonuç özeti">
+              <h3 class="analysis-sub-title">Sonuç Özeti</h3>
+              <div id="analysis-summary" class="analysis-summary" aria-live="polite">
+                <div class="list-state-box" role="status">
+                  <span>Analiz hazırlanıyor...</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="analysis-block" id="analysis-selection-section" aria-label="Seçili nesne detayı" hidden>
+              <div class="analysis-block-head">
+                <h3 class="analysis-sub-title">Seçili Nesne</h3>
+                <button type="button" id="analysis-clear-selection" class="btn btn-ghost btn-sm">Temizle</button>
+              </div>
+              <div id="analysis-selection" class="analysis-selection"></div>
+            </section>
           </aside>
 
-          <section class="map-stage card" style="padding:0; overflow:hidden;" aria-label="Mekânsal analiz haritası">
-            <div class="map-placeholder">
-              <div class="map-placeholder-box">
-                <svg class="icon" style="margin:0 auto var(--space-2); color: var(--color-primary);" aria-hidden="true">
-                  <use href="/assets/icons/sprite.svg#icon-layers"></use>
-                </svg>
-                <h2 style="font-size: var(--text-md);">CBS Analiz Haritası İskeleti (Aşama 6.1)</h2>
-                <p class="text-sm text-muted" style="margin:0;">
-                  GeoServer WMS/WFS proxy katmanları ve PostGIS metrik analizleri Aşama 6.5'te bu alana bağlanacaktır.
-                </p>
+          <section class="map-stage analysis-map-stage card" aria-label="Mekânsal analiz kampüs haritası">
+            <div id="analysis-campus-map" class="campus-map-canvas" role="application" aria-label="SAÜ Esentepe Kampüsü mekânsal analiz haritası"></div>
+
+            <div class="map-status-stack" aria-live="polite">
+              <div id="analysis-pick-banner" class="map-status-pill map-status-pill--pick" role="status" hidden>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-crosshair"></use></svg>
+                <span id="analysis-pick-text">Etkileşimli tampon merkezi seçmek için haritada bir noktaya tıklayın.</span>
               </div>
+              <div id="analysis-map-loading" class="map-status-pill">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
+                <span>Harita katmanları yükleniyor...</span>
+              </div>
+              <div id="analysis-data-loading" class="map-status-pill" hidden>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
+                <span>Analiz verisi hesaplanıyor...</span>
+              </div>
+              <div id="analysis-osm-offline" class="map-status-pill map-status-pill--warning" hidden>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+                <span>OSM altlığı çevrimdışı; yerel kampüs katmanları aktif.</span>
+              </div>
+              <div id="analysis-wms-error" class="map-status-pill map-status-pill--danger" hidden>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-circle-x"></use></svg>
+                <span id="analysis-wms-error-text">Yerel harita servisine ulaşılamıyor.</span>
+                <button type="button" id="analysis-wms-retry" class="btn btn-secondary btn-sm">Tekrar Dene</button>
+              </div>
+            </div>
+
+            <div class="map-floating-controls" role="toolbar" aria-label="Harita kontrolleri">
+              <button type="button" id="analysis-btn-layers" class="map-ctrl-btn" title="Referans Katmanlar" aria-label="Referans katman panelini aç veya kapat" aria-expanded="false" aria-controls="analysis-layer-panel">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
+              </button>
+              <button type="button" id="analysis-btn-zoom-in" class="map-ctrl-btn" title="Yakınlaştır" aria-label="Haritayı yakınlaştır">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
+              </button>
+              <button type="button" id="analysis-btn-zoom-out" class="map-ctrl-btn" title="Uzaklaştır" aria-label="Haritayı uzaklaştır">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-minus"></use></svg>
+              </button>
+              <button type="button" id="analysis-btn-reset" class="map-ctrl-btn" title="Kampüse Odaklan" aria-label="Esentepe Kampüsüne odaklan">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-crosshair"></use></svg>
+              </button>
+            </div>
+
+            <aside id="analysis-layer-panel" class="layer-panel" aria-label="Kampüs referans katmanları" hidden></aside>
+
+            <div class="map-bottom-bar analysis-bottom-bar">
+              <div class="map-bottom-left">
+                <div id="analysis-map-scale" class="map-scale-chip" aria-label="Harita ölçeği"></div>
+                <div id="analysis-attribution" class="map-legend-chip map-attribution-chip">
+                  <span>PostGIS · </span>
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                </div>
+              </div>
+              <div id="analysis-legend" class="analysis-legend-card" aria-label="Aktif analiz lejantı"></div>
             </div>
           </section>
         </div>
@@ -71,7 +178,11 @@
       <div id="site-footer-mount"></div>
     </div>
   </div>
+
+  <div id="analysis-drawer-backdrop" class="admin-drawer-backdrop" hidden></div>
+  <aside id="analysis-detail-drawer" class="detail-drawer detail-drawer--overlay" aria-label="Bildirim detayı ve durum güncelleme" hidden></aside>
+
   <script src="/assets/vendor/ol/ol.js" defer></script>
-  <script type="module" src="/assets/js/pages/shell.js"></script>
+  <script type="module" src="/assets/js/pages/admin-analysis.js"></script>
 </body>
 </html>

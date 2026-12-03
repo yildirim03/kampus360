@@ -11,6 +11,18 @@
     grid-template-columns: 1fr;
   }
 
+  .analysis-panel {
+    max-height: none;
+  }
+
+  .analysis-map-stage.card {
+    min-height: 520px;
+  }
+
+  .campus-map-canvas {
+    min-height: 500px;
+  }
+
   .detail-drawer--inline {
     width: 100%;
     position: static;
@@ -167,6 +179,30 @@
 
   .admin-map-wrap #admin-map-legend {
     display: none;
+  }
+
+  .analysis-map-stage.card {
+    min-height: 440px;
+  }
+
+  .campus-map-canvas {
+    min-height: 420px;
+  }
+
+  .analysis-bottom-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .analysis-legend-card {
+    max-width: 100%;
+  }
+
+  .map-pick-banner {
+    top: var(--space-3);
+    left: var(--space-3);
+    right: 64px;
+    max-width: none;
   }
 
   .admin-issues-table-wrap,
@@ -337,6 +373,30 @@
 
   .admin-map-wrap {
     height: 300px;
+  }
+
+  .analysis-panel {
+    padding: var(--space-3);
+  }
+
+  .analysis-map-stage.card {
+    min-height: 360px;
+  }
+
+  .campus-map-canvas {
+    min-height: 350px;
+  }
+
+  .analysis-mode-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .analysis-legend-card {
+    padding: 6px 8px;
+  }
+
+  .analysis-legend-row {
+    white-space: normal;
   }
 
   .card {

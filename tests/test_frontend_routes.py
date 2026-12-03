@@ -45,12 +45,14 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/map/location-picker.js",
     "/assets/js/map/issue-report.js",
     "/assets/js/map/issues-layer.js",
+    "/assets/js/map/analysis-layers.js",
     "/assets/js/pages/shell.js",
     "/assets/js/pages/home.js",
     "/assets/js/pages/map.js",
     "/assets/js/pages/my-issues.js",
     "/assets/js/pages/admin-dashboard.js",
     "/assets/js/pages/admin-issues.js",
+    "/assets/js/pages/admin-analysis.js",
     "/assets/js/pages/login.js",
     "/assets/js/pages/register.js",
     "/assets/icons/sprite.svg",
@@ -1118,3 +1120,169 @@ def test_stage64_admin_pages_markup_no_placeholders_and_sld_colors(
     assert wms_resp.status_code == 200
     assert wms_resp.content_type.startswith("image/png")
     assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_stage652_admin_analysis_markup_no_placeholders_and_buffer_sld(
+    app: Flask, frontend_users: None
+) -> None:
+    """Aşama 6.5.2 analiz merkezi işaretlemesi, R-10 tampon SLD ve canlı GeoServer kontrolü."""
+    adm = app.test_client()
+    login = adm.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert login.status_code == 200
+
+    html = adm.get("/yonetim/analiz").get_data(as_text=True)
+    for marker in (
+        'id="admin-synthetic-toggle"',
+        'id="admin-synthetic-banner"',
+        'value="heatmap"',
+        'value="grid"',
+        'value="buildings"',
+        'value="buffer"',
+        'value="clusters"',
+        'value="priority"',
+        'id="analysis-campus-map"',
+        'id="analysis-layer-panel"',
+        'id="analysis-legend"',
+        'id="analysis-detail-drawer"',
+        "/assets/vendor/ol/ol.js",
+        "/assets/js/pages/admin-analysis.js",
+    ):
+        assert marker in html, f"Eksik analiz merkezi öğesi: {marker}"
+
+    assert "Aşama 6.1" not in html
+    assert "Aşama 6.5'te" not in html
+    assert "disabled" not in html
+
+    # Yeni JS modüllerinde sabit GeoServer URL / kimlik / koordinat sızması olmamalı
+    for rel in (
+        "frontend/assets/js/map/analysis-layers.js",
+        "frontend/assets/js/pages/admin-analysis.js",
+    ):
+        src = (Path(PROJECT_ROOT) / rel).read_text(encoding="utf-8")
+        assert "localhost:8080" not in src
+        assert "geoserver/wms" not in src.lower()
+        assert "30.32" not in src
+        assert "40.74" not in src
+
+    # R-10: issue_buffers_30m.sld yumuşak mavi palet ve cluster_size kurallarıyla uyumlu olmalı
+    buf_sld = (Path(PROJECT_ROOT) / "gis" / "styles" / "issue_buffers_30m.sld").read_text(
+        encoding="utf-8"
+    )
+    for expected in ("#60A5FA", "#2563EB", "cluster_size"):
+        assert expected in buf_sld, f"issue_buffers_30m.sld eksik: {expected}"
+    assert "#EF4444" not in buf_sld
+    assert "#B91C1C" not in buf_sld
+
+    # Canlı GeoServer vw_issue_buffers_30m WMS PNG doğrulaması
+    cfg = adm.get("/api/campus/config").get_json()["campus"]
+    x1, y1 = _lonlat_to_epsg3857(cfg["bbox"][0], cfg["bbox"][1])
+    x2, y2 = _lonlat_to_epsg3857(cfg["bbox"][2], cfg["bbox"][3])
+    wms_qs = urlencode(
+        {
+            "SERVICE": "WMS",
+            "VERSION": "1.3.0",
+            "REQUEST": "GetMap",
+            "LAYERS": "kampus360:vw_issue_buffers_30m",
+            "STYLES": "",
+            "FORMAT": "image/png",
+            "TRANSPARENT": "true",
+            "CRS": "EPSG:3857",
+            "BBOX": f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}",
+            "WIDTH": "256",
+            "HEIGHT": "256",
+        }
+    )
+    wms_resp = adm.get(f"/api/geoserver/wms?{wms_qs}")
+    assert wms_resp.status_code == 200
+    assert wms_resp.content_type.startswith("image/png")
+    assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_stage652_analysis_points_truncation_and_priority_medium_label(
+    app: Flask, frontend_users: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Isı haritası 5000/truncated API sözleşmesi ve 65 ≤ skor < 110 etiketi doğrulanır."""
+    from app.routes import admin as admin_routes
+
+    assert admin_routes.MAX_ANALYSIS_POINTS == 5000
+
+    # 65 ≤ skor < 110 ondalıklı skor kapsayıcı etiketi JS modüllerinde tutarlı olmalı
+    for rel in (
+        "frontend/assets/js/pages/admin-analysis.js",
+        "frontend/assets/js/map/analysis-layers.js",
+    ):
+        src = (Path(PROJECT_ROOT) / rel).read_text(encoding="utf-8")
+        assert "65 ≤ skor < 110" in src
+        assert "65–109" not in src
+
+    adm = app.test_client()
+    login = adm.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert login.status_code == 200
+
+    created_ids: list[int] = []
+    try:
+        with app.app_context():
+            conn = get_db()
+            with conn.cursor() as cur:
+                cur.execute("SELECT id FROM campuses WHERE code = 'sau_esentepe'")
+                cid = int(cur.fetchone()["id"])
+                cur.execute("SELECT id FROM users WHERE email = 'fe_student@example.invalid'")
+                uid = int(cur.fetchone()["id"])
+                cur.execute("SELECT id FROM issue_categories ORDER BY id ASC LIMIT 1")
+                cat_id = int(cur.fetchone()["id"])
+                cur.execute(
+                    """
+                    SELECT
+                        ST_X(ST_PointOnSurface(geom)) AS lon,
+                        ST_Y(ST_PointOnSurface(geom)) AS lat
+                    FROM campus_buildings ORDER BY id ASC LIMIT 1
+                    """
+                )
+                pt = cur.fetchone()
+                for idx in range(3):
+                    cur.execute(
+                        """
+                        INSERT INTO issues (
+                            campus_id, user_id, category_id, title, description,
+                            status, is_synthetic, geom
+                        )
+                        VALUES (
+                            %s, %s, %s, %s, 'Kırpılma sınır testi',
+                            'open', FALSE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                        )
+                        RETURNING id
+                        """,
+                        (
+                            cid,
+                            uid,
+                            cat_id,
+                            f"Truncate test kaydı {idx + 1}",
+                            float(pt["lon"]) + idx * 0.00005,
+                            float(pt["lat"]),
+                        ),
+                    )
+                    created_ids.append(int(cur.fetchone()["id"]))
+                conn.commit()
+
+        monkeypatch.setattr(admin_routes, "MAX_ANALYSIS_POINTS", 2)
+        res = adm.get("/api/admin/analysis/points?include_synthetic=false&status=all")
+        assert res.status_code == 200
+        body = res.get_json()
+        assert body["max_points"] == 2
+        assert body["total_count"] >= 3
+        assert body["returned_count"] == 2
+        assert len(body["features"]) == 2
+        assert body["truncated"] is True
+    finally:
+        if created_ids:
+            with app.app_context():
+                conn = get_db()
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
+                    conn.commit()
