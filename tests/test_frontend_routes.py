@@ -1,4 +1,4 @@
-"""Aşama 6.1–6.3.2 — Frontend sayfa yolları, kimlik doğrulama, harita ve sorun bildirme testleri."""
+"""Aşama 6.1–6.3.3 — Frontend sayfa yolları, harita, bildirim listesi, detay ve Bildirimlerim."""
 
 from __future__ import annotations
 
@@ -37,15 +37,18 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/core/auth.js",
     "/assets/js/components/ui.js",
     "/assets/js/components/nav.js",
+    "/assets/js/components/issue-detail.js",
     "/assets/js/map/campus-config.js",
     "/assets/js/map/geoserver-layers.js",
     "/assets/js/map/campus-map.js",
     "/assets/js/map/layer-panel.js",
     "/assets/js/map/location-picker.js",
     "/assets/js/map/issue-report.js",
+    "/assets/js/map/issues-layer.js",
     "/assets/js/pages/shell.js",
     "/assets/js/pages/home.js",
     "/assets/js/pages/map.js",
+    "/assets/js/pages/my-issues.js",
     "/assets/js/pages/login.js",
     "/assets/js/pages/register.js",
     "/assets/icons/sprite.svg",
@@ -778,6 +781,249 @@ def test_stage632_create_issue_json_photo_postgis_validation_and_security(
                 assert row["is_synthetic"] is False
                 if row["photo_path"]:
                     stored_files.append(str(row["photo_path"]))
+    finally:
+        for fname in stored_files:
+            delete_stored_photo(app.config["UPLOAD_DIR"], fname)
+        if created_ids:
+            with app.app_context():
+                conn = get_db()
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
+                    conn.commit()
+
+
+def test_stage633_map_and_my_issues_markup_no_stage_placeholders(
+    app: Flask, frontend_users: None
+) -> None:
+    """Harita listesi/filtreleri ve Bildirimlerim ekranı etkin olmalı, geçici uyarı olmamalıdır."""
+    c = app.test_client()
+    map_html = c.get("/harita").get_data(as_text=True)
+    for marker in (
+        'id="map-filter-category"',
+        'id="map-filter-status"',
+        'id="map-filter-building"',
+        'id="issues-list-container"',
+        'id="issue-detail-drawer"',
+        'id="issues-pagination"',
+    ):
+        assert marker in map_html
+    assert 'id="map-filter-category" disabled' not in map_html
+    assert 'id="map-filter-status" disabled' not in map_html
+    assert "Aşama 6.3.3" not in map_html
+
+    login = c.post(
+        "/api/auth/login",
+        json={"email": "fe_student@example.invalid", "password": "StudentPass123"},
+    )
+    assert login.status_code == 200
+    my_html = c.get("/bildirimlerim").get_data(as_text=True)
+    assert "/assets/js/pages/my-issues.js" in my_html
+    assert 'id="my-issues-status"' in my_html
+    assert 'id="my-issues-status" disabled' not in my_html
+    assert 'id="my-issue-detail-drawer"' in my_html
+    assert "/harita?bildir=1" in my_html
+    assert "Aşama 6.3" not in my_html
+    assert "/api/issues/mine" not in my_html
+
+
+def test_stage633_list_filters_pagination_detail_support_and_my_issues_isolation(
+    app: Flask, frontend_users: None
+) -> None:
+    """Liste/filtre/sayfalama, detay/geçmiş, fotoğraf yetkisi, destekleme ve Bildirimlerim."""
+    s1 = app.test_client()
+    s2 = app.test_client()
+    adm = app.test_client()
+    anon = app.test_client()
+
+    # İkinci öğrenci oluştur (fe_ öneki fixture tarafından temizlenir)
+    reg2 = s2.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Frontend İkinci Öğrenci",
+            "email": "fe_student2@example.invalid",
+            "password": "Student2Pass123",
+        },
+    )
+    assert reg2.status_code == 201
+    csrf2 = reg2.get_json()["csrf_token"]
+
+    l1 = s1.post(
+        "/api/auth/login",
+        json={"email": "fe_student@example.invalid", "password": "StudentPass123"},
+    )
+    assert l1.status_code == 200
+    csrf1 = l1.get_json()["csrf_token"]
+
+    la = adm.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert la.status_code == 200
+    csrf_adm = la.get_json()["csrf_token"]
+
+    cfg = s1.get("/api/campus/config").get_json()
+    cat_a = cfg["categories"][0]["code"]
+    cat_b = cfg["categories"][1]["code"]
+    center_lon, center_lat = cfg["campus"]["center"]
+
+    created_ids: list[int] = []
+    stored_files: list[str] = []
+    try:
+        # 1. öğrenci: fotoğraflı bildirim (cat_a) + fotoğrafsız bildirim (cat_b)
+        buf = io.BytesIO()
+        Image.new("RGB", (48, 48), color=(16, 185, 129)).save(buf, format="PNG")
+        buf.seek(0)
+        r1 = s1.post(
+            "/api/issues",
+            data={
+                "category_code": cat_a,
+                "title": "Aşama 6.3.3 fotoğraflı bildirim",
+                "description": "Detay, fotoğraf yetkisi ve destekleme doğrulaması.",
+                "lon": str(center_lon),
+                "lat": str(center_lat),
+                "photo": (buf, "foto.png"),
+            },
+            content_type="multipart/form-data",
+            headers={"X-CSRF-Token": csrf1},
+        )
+        assert r1.status_code == 201
+        issue1_id = int(r1.get_json()["issue"]["id"])
+        created_ids.append(issue1_id)
+
+        r2 = s1.post(
+            "/api/issues",
+            json={
+                "category_code": cat_b,
+                "title": "Aşama 6.3.3 ikinci kategori bildirimi",
+                "description": "Kategori filtresi ve sayfalama kontrolü için kayıt.",
+                "lon": center_lon + 0.0002,
+                "lat": center_lat + 0.0001,
+            },
+            headers={"X-CSRF-Token": csrf1},
+        )
+        assert r2.status_code == 201
+        issue2_id = int(r2.get_json()["issue"]["id"])
+        created_ids.append(issue2_id)
+
+        # 2. öğrenci: kendi bildirimi (s1'in /mine listesinde GÖRÜNMEMELİ)
+        r3 = s2.post(
+            "/api/issues",
+            json={
+                "category_code": cat_a,
+                "title": "Aşama 6.3.3 ikinci öğrencinin bildirimi",
+                "description": "Bildirimlerim izolasyon kontrolü için ayrı kullanıcı kaydı.",
+                "lon": center_lon - 0.0002,
+                "lat": center_lat - 0.0001,
+            },
+            headers={"X-CSRF-Token": csrf2},
+        )
+        assert r3.status_code == 201
+        issue3_id = int(r3.get_json()["issue"]["id"])
+        created_ids.append(issue3_id)
+
+        # Sentetik kayıt ekle (varsayılan /api/issues listesinde DİŞLANMALI)
+        with app.app_context():
+            conn = get_db()
+            with conn.cursor() as cur:
+                cur.execute("SELECT photo_path FROM issues WHERE id = %s", (issue1_id,))
+                pp = cur.fetchone()["photo_path"]
+                if pp:
+                    stored_files.append(str(pp))
+                cur.execute("SELECT id FROM campuses WHERE code = 'sau_esentepe'")
+                cid = int(cur.fetchone()["id"])
+                cur.execute("SELECT id FROM issue_categories WHERE code = %s", (cat_a,))
+                cat_a_id = int(cur.fetchone()["id"])
+                cur.execute("SELECT id FROM users WHERE email = 'fe_student@example.invalid'")
+                uid1 = int(cur.fetchone()["id"])
+                cur.execute(
+                    """
+                    INSERT INTO issues (
+                        campus_id, user_id, category_id, title, description,
+                        status, is_synthetic, geom
+                    )
+                    VALUES (
+                        %s, %s, %s, 'Sentetik liste testi', 'Varsayılan listeden dışlanmalıdır.',
+                        'open', TRUE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                    )
+                    RETURNING id
+                    """,
+                    (cid, uid1, cat_a_id, center_lon, center_lat),
+                )
+                synth_id = int(cur.fetchone()["id"])
+                created_ids.append(synth_id)
+                conn.commit()
+
+        # Liste: sentetik hariç, kategori filtresi ve limit+1 sayfalama
+        all_list = anon.get("/api/issues?limit=100&offset=0").get_json()
+        all_ids = {int(it["id"]) for it in all_list["issues"]}
+        assert {issue1_id, issue2_id, issue3_id}.issubset(all_ids)
+        assert synth_id not in all_ids
+
+        cat_b_list = anon.get(f"/api/issues?category_code={cat_b}").get_json()["issues"]
+        assert any(int(it["id"]) == issue2_id for it in cat_b_list)
+        assert all(it["category"]["code"] == cat_b for it in cat_b_list)
+
+        page1 = anon.get("/api/issues?limit=3&offset=0").get_json()["issues"]
+        assert len(page1) >= 2
+
+        # Detay + kronolojik geçmiş + fotoğraf yetkisi
+        anon_detail = anon.get(f"/api/issues/{issue1_id}").get_json()["issue"]
+        assert anon_detail["has_photo"] is True
+        assert anon_detail["photo_url"] is None
+        assert len(anon_detail["status_history"]) >= 1
+        assert anon.get(f"/api/issues/{issue1_id}/photo").status_code == 401
+
+        auth_detail = s2.get(f"/api/issues/{issue1_id}").get_json()["issue"]
+        assert auth_detail["photo_url"] == f"/api/issues/{issue1_id}/photo"
+        assert s2.get(auth_detail["photo_url"]).status_code == 200
+
+        # Destekleme: anonim 401, CSRF'siz 403, geçerli destek + tekrar + geri alma
+        assert anon.post(f"/api/issues/{issue1_id}/support").status_code == 401
+        assert s2.post(f"/api/issues/{issue1_id}/support").status_code == 403
+
+        sup_ok = s2.post(
+            f"/api/issues/{issue1_id}/support", headers={"X-CSRF-Token": csrf2}
+        )
+        assert sup_ok.status_code == 201
+        assert sup_ok.get_json()["supported_by_me"] is True
+        assert sup_ok.get_json()["support_count"] == 1
+
+        sup_dup = s2.post(
+            f"/api/issues/{issue1_id}/support", headers={"X-CSRF-Token": csrf2}
+        )
+        assert sup_dup.status_code == 200
+        assert sup_dup.get_json()["already_supported"] is True
+        assert sup_dup.get_json()["support_count"] == 1
+
+        unsup = s2.delete(
+            f"/api/issues/{issue1_id}/support", headers={"X-CSRF-Token": csrf2}
+        )
+        assert unsup.status_code == 200
+        assert unsup.get_json()["supported_by_me"] is False
+        assert unsup.get_json()["support_count"] == 0
+
+        # Reddedilmiş bildirim: desteklenemez ve diğer öğrenci fotoğrafını göremez
+        rej = adm.patch(
+            f"/api/admin/issues/{issue1_id}/status",
+            json={"status": "rejected", "note": "Test reddi"},
+            headers={"X-CSRF-Token": csrf_adm},
+        )
+        assert rej.status_code == 200
+        assert (
+            s2.post(
+                f"/api/issues/{issue1_id}/support", headers={"X-CSRF-Token": csrf2}
+            ).status_code
+            == 400
+        )
+        assert s2.get(f"/api/issues/{issue1_id}").get_json()["issue"]["photo_url"] is None
+        assert s2.get(f"/api/issues/{issue1_id}/photo").status_code == 403
+        assert s1.get(f"/api/issues/{issue1_id}/photo").status_code == 200
+
+        # Bildirimlerim: s1 yalnız kendi kayıtlarını görür (issue3_id kesinlikle yok)
+        mine1 = s1.get("/api/issues/mine").get_json()["issues"]
+        mine1_ids = {int(it["id"]) for it in mine1}
+        assert {issue1_id, issue2_id}.issubset(mine1_ids)
+        assert issue3_id not in mine1_ids
     finally:
         for fname in stored_files:
             delete_stored_photo(app.config["UPLOAD_DIR"], fname)

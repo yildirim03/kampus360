@@ -59,6 +59,145 @@
   font-size: var(--text-xs);
 }
 
+.map-filter-field--full {
+  grid-column: 1 / -1;
+}
+
+.map-filter-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  min-height: 20px;
+}
+
+.link-reset-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.link-reset-btn:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.link-reset-btn[hidden] {
+  display: none;
+}
+
+.issues-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.issue-card {
+  width: 100%;
+  text-align: left;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.issue-card:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-background);
+}
+
+.issue-card.is-selected {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.issue-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.issue-card-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-muted);
+  min-width: 0;
+}
+
+.issue-card-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.issue-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.issue-card-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.issue-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.72rem;
+  color: var(--color-muted);
+}
+
+.issue-card-support {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.issues-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--color-border);
+}
+
+.issues-pagination[hidden] {
+  display: none;
+}
+
 .map-sidebar-body {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -382,6 +521,71 @@
   margin-top: 8px;
   border-radius: 0;
   border-top: 2.5px dashed var(--swatch-stroke, #059669);
+}
+
+.layer-swatch--marker {
+  width: 14px;
+  height: 14px;
+  margin: 2px 2px 0;
+  border-radius: 50%;
+  background-color: var(--swatch-fill, #2563EB);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1.5px var(--swatch-stroke, #0F172A);
+}
+
+.layer-status-legend {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-background);
+}
+
+.layer-status-legend-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+.layer-status-legend-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.layer-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--color-text);
+}
+
+.layer-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #0F172A;
+  flex-shrink: 0;
+}
+
+.similar-inspect-btn {
+  margin-top: 4px;
+  align-self: flex-start;
+}
+
+/* Sağdan Açılan Bildirim Detay Çekmecesi (Harita Üzerinde) */
+.map-stage .detail-drawer {
+  position: absolute;
+  top: var(--space-4);
+  right: 64px;
+  bottom: 54px;
+  z-index: 25;
+  width: 372px;
+  max-width: calc(100% - 80px);
+  box-shadow: var(--shadow-elevated);
 }
 
 .map-bottom-bar {

@@ -1,9 +1,9 @@
 /**
  * Kampüs360 — Felt Referanslı Sade Katman Kontrol Paneli ve Lejant Bileşeni
- * Her katman bağımsız olarak açılıp kapatılabilir; henüz tamamlanmamış sorun
- * katmanı çalışıyormuş gibi gösterilmez.
+ * Tüm kampüs referans katmanları ve Sorun Bildirimleri katmanı bağımsız açılıp kapatılabilir.
  */
 
+import { ISSUE_STATUSES } from "../core/constants.js";
 import { createIcon, el } from "../components/ui.js";
 import { CAMPUS_LEGEND_ITEMS } from "./geoserver-layers.js";
 
@@ -33,8 +33,21 @@ export function mountLayerPanel({
   if (!panelEl || !campusMap) return null;
 
   const legendMap = new Map(CAMPUS_LEGEND_ITEMS.map((item) => [item.id, item]));
+  legendMap.set("issuesOverlay", {
+    id: "issuesOverlay",
+    label: "Sorun Bildirimleri",
+    swatchType: "marker",
+    stroke: "#0F172A",
+    fill: "#2563EB",
+  });
 
   const rows = [
+    {
+      id: "issuesOverlay",
+      label: "Sorun Bildirimleri",
+      hint: "Aktif filtrelere uyan kayıtlı kampüs bildirimleri",
+      checked: true,
+    },
     {
       id: "osm",
       label: "OpenStreetMap Altlık",
@@ -114,15 +127,26 @@ export function mountLayerPanel({
     list.appendChild(itemEl);
   });
 
-  // Modüler gelecek katman bilgisi — çalışıyormuş gibi etkin kontrol konulmaz
-  const upcoming = el("div", { className: "layer-upcoming-note" }, [
-    createIcon("info", "icon icon-sm"),
-    el("span", {
-      text: "Sorun bildirimleri katmanı Aşama 6.3.2 ve 6.3.3'te etkinleştirilecektir.",
-    }),
+  // 5 Bildirim Durumu Lejantı (UI_UX_TASARIM.md §2.3)
+  const statusLegend = el("div", { className: "layer-status-legend" }, [
+    el("div", { className: "layer-status-legend-title", text: "Bildirim Durum İşaretçileri" }),
+    el(
+      "div",
+      { className: "layer-status-legend-grid" },
+      Object.values(ISSUE_STATUSES).map((st) =>
+        el("span", { className: "layer-status-chip" }, [
+          el("span", {
+            className: "layer-status-dot",
+            style: `background-color: ${st.accent};`,
+            "aria-hidden": "true",
+          }),
+          el("span", { text: st.label }),
+        ])
+      )
+    ),
   ]);
 
-  panelEl.append(header, list, upcoming);
+  panelEl.append(header, list, statusLegend);
 
   const setOpen = (open) => {
     panelEl.hidden = !open;

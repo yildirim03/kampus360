@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-03  
-**Aktif Aşama:** Aşama 6.3.2 — Sorun Bildirme, Konum Seçimi ve Mekânsal Doğrulama (**Tamamlandı ve Onaylandı**)  
-**Sonraki Aşama:** Aşama 6.3.3 — Canlı Bildirim Listesi, Detay, Destekleme ve Bildirimlerim (**Onay Bekliyor**)
+**Aktif Aşama:** Aşama 6.3.3 — Canlı Bildirim Listesi, Kalıcı Harita İşaretçileri, Bildirim Detayları, Destekleme ve Bildirimlerim (**Tamamlandı ve Onaylandı — Aşama 6.3 Bütünüyle Tamamlandı**)  
+**Sonraki Aşama:** Aşama 6.4 — Yönetici Genel Bakış ve Bildirim Yönetimi (**Onay Bekliyor**)
 
 ---
 
@@ -18,9 +18,9 @@
 | **6.1** | Tasarım Tokenları, Yerel Varlıklar, Ortak Bileşenler ve Sayfa İskeletleri | Tamamlandı (`2788450`) |
 | **6.2** | Kayıt, Giriş, Çıkış, Oturum ve Rol Bazlı Navigasyon | Tamamlandı (`d6a320b`) |
 | **6.3.1** | Canlı Kampüs Haritası, Katman Yönetimi ve Gerçek Kampüs Önizlemesi | Tamamlandı (`c518121`) |
-| **6.3.2** | Sorun Bildirme, Konum Seçimi, Kampüs Kontrolü ve 30 m Benzer Sorun Uyarısı | Tamamlandı (Onaylandı) |
-| **6.3.3** | Canlı Bildirim Listesi, Detay, Destekleme ve Bildirimlerim | Planlandı (Onay bekliyor) |
-| **6.4** | Yönetici Genel Bakış ve Bildirim Yönetimi | Planlandı |
+| **6.3.2** | Sorun Bildirme, Konum Seçimi, Kampüs Kontrolü ve 30 m Benzer Sorun Uyarısı | Tamamlandı (`d6ea7be`) |
+| **6.3.3** | Canlı Bildirim Listesi, Detay, Destekleme ve Bildirimlerim | Tamamlandı (Onaylandı) |
+| **6.4** | Yönetici Genel Bakış ve Bildirim Yönetimi | Planlandı (Onay bekliyor) |
 | **6.5** | Mekânsal Analiz Merkezi ve Bakım Öncelikleri | Planlandı |
 | **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Planlandı |
 | **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Planlandı |
@@ -28,16 +28,14 @@
 
 ---
 
-## 2. Tamamlanan İşler (Aşama 6.3.2)
+## 2. Tamamlanan İşler (Aşama 6.3.3)
 
-- [x] Üst navigasyondaki (`frontend/assets/js/components/nav.js`) ve sol paneldeki (`frontend/pages/map.html`) "Sorun Bildir" butonları aynı işlevsel akışa bağlandı; oturumsuz kullanıcılar güvenli biçimde `/giris?next=%2Fharita` adresine yönlendirilir.
-- [x] Harita konum seçimi ve metrik tampon modülü (`frontend/assets/js/map/location-picker.js`) oluşturuldu: `EPSG:3857 -> EPSG:4326` dönüşümü, bina/yol sembolojisinden ayırt edilebilen seçili nokta ve kampüs dışı uyarı işaretçisi, Web Mercator bozulması olmadan küresel jeodezik `ol.geom.Polygon.circular([lon, lat], 30, 64)` rehber çemberi ve oluşturulan bildirim işaretçisi.
-- [x] Sorun bildirme form paneli ve mekânsal doğrulama (`frontend/assets/js/map/issue-report.js`, `pages/map.js`, `map.css`, `responsive.css`) eklendi:
-  - `/api/campus/config` üzerinden dinamik kategoriler (sabit liste yok); başlık, açıklama, konum ve isteğe bağlı tek fotoğraf (`JPEG`, `PNG`, `WEBP`, ≤ 5 MB, önizleme ve kaldırma).
-  - `/api/issues/nearby` ile `AbortController` + sıra numarası korumalı yarış-koşulsuz kampüs içi/dışı doğrulama, uydurma isim olmadan en yakın bina bilgisi, 30 m aynı kategorideki benzer açık bildirim uyarısı (sentetik kayıtların karışmadığı backend + testlerle doğrulandı; yeni bildirim engellenmez, destekleme altyapı kancası 6.3.3 için hazır).
-  - `POST /api/issues` (fotoğraflı `multipart/form-data` / fotoğrafsız JSON, bellek içi CSRF), çift gönderim engeli, `401/403/413/422/400`/ağ hata yönetimi, yanlışlıkla veri kaybına karşı onay çubuğu + `beforeunload` koruması ve başarılı kayıt sonucu kartı.
-- [x] Doğrulama tamamlandı: `pytest` (**42/42 PASSED**, izole `kampus360_test` DB'de kampüs içi/dışı, en yakın bina, 30 m benzer uyarı, sentetik izolasyonu, fotoğraflı/fotoğrafsız kayıt ve PostGIS koordinat doğrulaması dahil), `ruff check` (**0 hata**) ve headless Chrome CDP (`1920×1080`, `1366×768`, `900×1024`, `390×844` mobil akış, 0 konsol/JS hatası, yatay taşma yok, yerel geliştirme DB'sine kayıt yazılmadı).
-- [x] Kullanıcı tarayıcı incelemesiyle manuel doğrulama tamamlandı ve Aşama 6.3.2 onaylandı: fotoğraflı ve fotoğrafsız bildirim oluşturma, kampüs sınırı doğrulaması, otomatik bina eşleştirme, fotoğraf önizleme, kayıt sonrası işaretçi gösterimi ve 30 m benzer bildirim uyarısı doğrulandı.
+- [x] Kalıcı harita işaretçileri katmanı (`frontend/assets/js/map/issues-layer.js`) mevcut `issuesOverlay` vektör katmanı üzerinden tek kaynak olarak bağlandı; `/api/issues` üzerinden gelen kayıtlar ilk açılışta, F5 sonrasında ve yeni kayıt oluşturulduğunda çift işaretçi oluşturmadan `EPSG:4326 -> EPSG:3857` dönüşümüyle çizilir. `UI_UX_TASARIM.md` §2.3 beş durum rengine ek olarak koyu dış kontur, beyaz halka, durum sembolü ve seçili odak etiketi eklendi; katman panelinden (`layer-panel.js`) `Sorun Bildirimleri` bağımsız açılıp kapatılabilir.
+- [x] Canlı bildirim listesi ve filtreleme (`frontend/pages/map.html`, `frontend/assets/js/pages/map.js`, `map.css`) `352 px` sol panelde etkinleştirildi: kategori, durum ve bina filtreleri `AbortController` yarış-koşulu korumasıyla harita ve listeyi eş zamanlı günceller; R-09 `total_count` eksikliğine karşı `limit = PAGE_SIZE + 1` ile sonraki sayfa tespiti yapılır ve sayfadaki kayıt sayısı asla toplam veri kümesi gibi sunulmaz.
+- [x] Ortak Bildirim Detay Paneli (`frontend/assets/js/components/issue-detail.js`, `components.css`) oluşturuldu: `/harita` üzerinde haritayı kapatmadan sağdan açılan `372 px` çekmece (mobilde alttan panel), `GET /api/issues/<id>`, kronolojik durum geçmişi zaman çizelgesi, yalnızca izinli `photo_url` ile fotoğraf görüntüleme, CSRF korumalı `POST/DELETE /api/issues/<id>/support` destekleme/geri alma ve 30 m benzer bildirim uyarısından formu kaybetmeden mevcut kaydı inceleme/destekleme akışı eklendi.
+- [x] `/bildirimlerim` ekranı (`frontend/pages/my-issues.html`, `frontend/assets/js/pages/my-issues.js`) `/api/issues/mine` ile bağlandı: yalnızca oturum açmış kullanıcının kayıtları, durum filtresi, doğru sonuç sayısı, masaüstü tablo + mobil kart düzeni, detay/tarihçe/izinli fotoğraf ve `/harita?bildirim=<id>` derin bağlantılı `Haritada Göster` akışı eklendi.
+- [x] Doğrulama tamamlandı: `pytest` (**44/44 PASSED**, izole `kampus360_test` DB'de liste/filtre/sayfalama, detay/tarihçe, fotoğraf yetkisi, destekleme/geri alma/reddedilmiş engel ve `Bildirimlerim` kullanıcı izolasyonu dahil), `ruff check` (**0 hata**) ve headless Chrome CDP (`1920×1080`, `1366×768`, `900×1024`, `390×844` ve önceki aşamadan açık kalan **`320×568` dar mobil** dahil tüm ekranlarda `overflowX: false`, 0 konsol/JS hatası, oturumsuz 0 fotoğraf isteği).
+- [x] Kullanıcı tarayıcı incelemesiyle **19 manuel kontrol** başarıyla tamamlandı ve Aşama 6.3.3 onaylandı: kalıcı harita işaretçileri, F5 sonrası kayıtların yeniden yüklenmesi, filtreleme, harita-liste-detay senkronizasyonu, fotoğraf görüntüleme, destekleme, desteği geri alma, 30 m benzer bildirim akışı ve `Bildirimlerim` sayfası doğrulandı.
 
 ---
 
@@ -45,14 +43,15 @@
 
 | Ekran | Tamamlanan Doğrulamalar | Henüz Yapılmayan / Açık Kontroller |
 | :--- | :--- | :--- |
-| **Ana Sayfa (`/`)** | Masaüstü kullanıcı manuel incelemesi (`1920×1080`), headless Chrome (`1920×1080`, `390×844`, 0 konsol hatası, yatay taşma yok) | `1366×768`, tablet (~`900 px`), `320 px` dar mobil, klavye/ekran okuyucu erişilebilirlik |
-| **Kampüs Haritası (`/harita` — 6.3.1 + 6.3.2)** | 6.3.1 14 manuel kontrol; 6.3.2 manuel doğrulama (fotoğraflı/fotoğrafsız kayıt, kampüs sınırı, bina eşleştirme, fotoğraf önizleme, kayıt sonrası işaretçi, 30 m benzer uyarı) + headless Chrome (`1920×1080`, `1366×768`, `900×1024`, `390×844`, 0 konsol hatası) | Manuel geçersiz dosya/boyut ve veri kaybı iptal onayı testi, oturumsuz yönlendirme manuel kontrolü, `320 px` dar mobil, gerçek dokunmatik cihaz testi, klavye/erişilebilirlik |
-| **Giriş (`/giris`) ve Kayıt (`/kayit`)** | Masaüstü manuel kayıt/giriş/doğrulama akışı (Aşama 6.2) | `1366×768`, tablet (~`900 px`), `390 px` ve `320 px` mobil, DevTools konsol ve klavye/erişilebilirlik |
-| **Bildirimlerim (`/bildirimlerim`) ve Yönetim (`/yonetim*`)** | Masaüstü manuel oturum/rol/navigasyon/çıkış kontrolleri (Aşama 6.2) | İçerik entegrasyonu (6.3.3 / 6.4 / 6.5) sonrası tüm responsive genişlikler, DevTools konsol ve erişilebilirlik |
+| **Ana Sayfa (`/`)** | Masaüstü kullanıcı manuel incelemesi (`1920×1080`), headless Chrome (`1920×1080`, `390×844`, `320×568`, 0 konsol hatası, yatay taşma yok) | `1366×768`, tablet (~`900 px`), klavye/ekran okuyucu erişilebilirlik |
+| **Kampüs Haritası (`/harita` — 6.3.1–6.3.3)** | 6.3.1 (14), 6.3.2 ve 6.3.3 (19) kullanıcı manuel doğrulamaları; headless Chrome (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` 0 taşma, 0 konsol hatası, çevrimdışı OSM kesintisi, oturumsuz 0 foto isteği) | Gerçek dokunmatik cihaz testi, klavye/ekran okuyucu erişilebilirlik |
+| **Bildirimlerim (`/bildirimlerim`)** | Masaüstü kullanıcı manuel doğrulaması (19 kontrol kapsamı: liste, durum filtresi, detay/tarihçe, izinli fotoğraf, `Haritada Göster`), otomatik kullanıcı izolasyonu testi (`pytest`) | `1366×768`, tablet (~`900 px`), `390 px` ve `320 px` mobil responsive + DevTools konsol ve klavye/erişilebilirlik |
+| **Giriş (`/giris`) ve Kayıt (`/kayit`)** | Masaüstü manuel kayıt/giriş (Aşama 6.2), headless Chrome `320×568` dar mobil (0 taşma) | `1366×768`, tablet (~`900 px`), `390 px`, klavye/erişilebilirlik |
+| **Yönetim (`/yonetim*`)** | Masaüstü manuel oturum/rol/navigasyon/çıkış kontrolleri (Aşama 6.2) | İçerik entegrasyonu (Aşama 6.4 / 6.5) sonrası tüm responsive genişlikler, DevTools konsol ve erişilebilirlik |
 
-- [ ] **Kayıtlı Bildirimlerin Kalıcı Yüklenmesi ve Bildirimlerim Ekranı (Aşama 6.3.3):** Aşama 6.3.2 kapsamında sayfa yenilendiğinde önceki bildirimler haritada henüz yeniden yüklenmemektedir. Aşama 6.3.3'te `GET /api/issues` üzerinden tüm kayıtlı bildirimlerin haritada kalıcı işaretçilerle ve sol listede gösterilmesi, detay/destekleme akışı ve `/bildirimlerim` ekranının çalışır hâle getirilmesi sağlanacaktır.
-- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Analiz / Teslim Öncesi):** Aşama 6.3.2 tarayıcı incelemesi sırasında yerel veritabanında oluşturulan manuel test bildirimleri ve fotoğrafları sonraki alt aşamalarda doğrulama için şimdilik korunmaktadır; ileride gerçek yönetici istatistikleri ve mekânsal analiz sonuçlarını etkilememesi için kontrollü temizleme veya `is_synthetic=true` olarak ayrıştırma yapılacaktır.
-- [ ] **Aşama 6.3.3 Başlangıç Onayı:** Canlı bildirim listesi, harita işaretçilerinin kalıcı gösterimi, detay, destekleme ve `Bildirimlerim` ekranı geliştirmesi için kullanıcı onayı beklenmektedir.
+- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Analiz / Teslim Öncesi):** Yerel geliştirme veritabanındaki 4 manuel test bildirimi ve 1 yüklenen fotoğraf sonraki aşamalarda doğrulama için şimdilik korunmaktadır (`uploads/issues/` Git dışındadır); ileride gerçek yönetici istatistikleri ve mekânsal analiz sonuçlarını etkilememesi için kontrollü temizleme veya `is_synthetic=true` olarak ayrıştırma yapılacaktır.
+- [ ] **Çok Yakın / Örtüşen Bildirim İşaretçilerinin Seçilebilirliği (İleri Değerlendirme):** Birbirine çok yakın veya aynı koordinattaki bildirim işaretçilerinin haritada kolayca seçilebilmesi (ör. tıklamada çoklu seçim listesi veya yakın nokta ayrıştırma) ilerleyen aşamalarda değerlendirilecektir.
+- [ ] **Aşama 6.4 Başlangıç Onayı ve R-09 Planı:** Aşama 6.4 başında `/api/issues` ve `/api/admin/issues` uç noktalarına geriye dönük uyumlu `total_count` eklenmesi (R-09) ve yönetici genel bakış / bildirim yönetimi ekranlarının geliştirilmesi için kullanıcı onayı beklenmektedir.
 
 ---
 
@@ -61,7 +60,7 @@
 | ID | Risk / İyileştirme | Önem | Hedef Alt Aşama / Azaltma Planı |
 | :---: | :--- | :---: | :--- |
 | **R-08** | **Toplulaştırılmış SQL VIEW'larda sentetik veri tutarsızlığı:** `vw_building_issue_stats`, `vw_issue_density_grid` ile `vw_issue_priority.nearby_open_count` ve `vw_issue_buffers_30m.cluster_size` alt sorguları gerçek ve sentetik kayıtları birlikte hesaplıyor; API'nin varsayılan `include_synthetic=false` kapsamıyla eşleşmiyor | **Yüksek** | **Aşama 6.5 Öncesi Zorunlu** — Mevcut SQL VIEW'lar şimdilik değiştirilmedi; 6.5 uygulamasından önce tüm analizlerde kapsam tutarlılığını garanti eden çözüm planlanıp test edilecek |
-| **R-09** | `GET /api/issues` ve `GET /api/admin/issues` yanıtlarında `total_count` eksikliği | Orta | **Aşama 6.3 / 6.4** — Sayfalama doğruluğu için geriye dönük uyumlu `total_count` alanı eklenmesi değerlendirilecek |
-| **R-10** | Mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 durum ve harita paleti farkı | Orta | **Aşama 6.3.2–6.3.3 Sonrası Yeniden Değerlendirme** — Mevcut SLD stilleri şimdilik korunuyor; sorun bildirimleri katmanı eklendikten sonra harita okunabilirliği ve renk yoğunluğu tekrar değerlendirilip gerekirse onay alınacak |
+| **R-09** | `GET /api/issues` ve `GET /api/admin/issues` yanıtlarında `total_count` eksikliği | Orta | **Aşama 6.4 Başı Planlandı** — `/api/issues` ve `/api/admin/issues` uç noktalarına geriye dönük uyumlu `total_count` eklenmesi ve frontend sayfalamasının buna göre güncellenmesi kararlaştırıldı (henüz uygulanmadı) |
+| **R-10** | Mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 durum ve harita paleti farkı | Orta | **Ayrı Görsel Revizyon Planlandı** — Mevcut SLD renklerinin bildirim işaretçileriyle görsel olarak rekabet ettiği doğrulandı; önerilen nötr harita sembolojisi ayrı bir görsel revizyon olarak değerlendirilecek (SLD dosyaları henüz değiştirilmedi) |
 | **R-02** | Esentepe Kampüsü'nde 181 binanın 138'inde (%76.2) OSM bina adı eksik; saha doğrulaması yok | Orta | **Belgelendi** — Arayüzde uydurma isim kullanılmayacak |
 | **R-07** | Çevrimdışı / internet kesintisinde ön yüz ve harita çalışabilirliği | Düşük | **Azaltıldı** — OpenLayers, Inter ve SVG ikonları yerel sunuluyor; 6.3'te OSM kesintisinde yerel GeoServer yedek gösterimi test edilecek |

@@ -52,6 +52,7 @@ export function createIssueReportController({
   categories,
   onMobileViewSwitch,
   onIssueCreated,
+  onInspectSimilarIssue,
   onClose,
 }) {
   const form = document.getElementById("issue-report-form");
@@ -291,13 +292,24 @@ export function createIssueReportController({
     const listEl = el("div", { className: "similar-list" });
     items.forEach((item) => {
       const distText = `${Number(item.distance_m).toFixed(1)} m`;
-      const supportText = `${Number(item.support_count) || 0} destek`;
-      // Aşama 6.3.3 destekleme altyapısı için kanca — çalışıyormuş gibi etkin buton konulmaz
-      const supportNotice = el("span", {
-        className: "similar-support-note",
-        "data-support-issue-id": String(item.issue_id),
-        text: "Mevcut kaydı destekleme Aşama 6.3.3'te etkinleştirilecektir.",
+      const supportCountEl = el("span", {
+        "data-similar-support-count": String(item.issue_id),
+        text: `${Number(item.support_count) || 0} destek`,
       });
+      const inspectBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-secondary btn-sm similar-inspect-btn",
+          "data-support-issue-id": String(item.issue_id),
+          onClick: () => {
+            if (typeof onInspectSimilarIssue === "function") {
+              onInspectSimilarIssue(item.issue_id, inspectBtn);
+            }
+          },
+        },
+        [createIcon("thumbs-up", "icon icon-sm"), el("span", { text: "İncele ve Destekle" })]
+      );
 
       listEl.appendChild(
         el("article", { className: "similar-item" }, [
@@ -308,9 +320,9 @@ export function createIssueReportController({
           el("div", { className: "similar-item-meta" }, [
             el("span", { text: `Mesafe: ${distText}` }),
             el("span", { text: "·" }),
-            el("span", { text: supportText }),
+            supportCountEl,
           ]),
-          supportNotice,
+          inspectBtn,
         ])
       );
     });
@@ -824,7 +836,7 @@ export function createIssueReportController({
         }
 
         if (data && data.issue) {
-          locationPicker.showCreatedIssue(data.issue);
+          locationPicker.focusCreatedLocation(data.issue);
           renderCreatedResult(data);
           if (typeof onIssueCreated === "function") {
             onIssueCreated(data.issue);
@@ -891,10 +903,21 @@ export function createIssueReportController({
     });
   }
 
+  const syncSimilarSupportCount = (issueId, supportCount) => {
+    if (!similarBoxEl) return;
+    const node = similarBoxEl.querySelector(
+      `[data-similar-support-count="${Number(issueId)}"]`
+    );
+    if (node) {
+      node.textContent = `${Number(supportCount) || 0} destek`;
+    }
+  };
+
   return {
     start,
     requestClose,
     isOpen: () => isOpen,
     handleLocationPicked,
+    syncSimilarSupportCount,
   };
 }

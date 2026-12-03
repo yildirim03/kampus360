@@ -30,7 +30,7 @@
 
     <main id="main-content" class="map-workspace" data-mobile-view="map">
       <aside class="map-sidebar" aria-label="Kampüs bildirimleri ve sorun bildirme paneli">
-        <!-- Varsayılan Liste Görünümü -->
+        <!-- Canlı Bildirim Listesi Görünümü -->
         <div id="sidebar-list-view" class="sidebar-pane">
           <div class="map-sidebar-header">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-2);">
@@ -43,13 +43,13 @@
             <div class="map-sidebar-filters">
               <div class="map-filter-field">
                 <label for="map-filter-category">Kategori</label>
-                <select class="form-select" id="map-filter-category" disabled>
+                <select class="form-select" id="map-filter-category">
                   <option value="">Tümü</option>
                 </select>
               </div>
               <div class="map-filter-field">
                 <label for="map-filter-status">Durum</label>
-                <select class="form-select" id="map-filter-status" disabled>
+                <select class="form-select" id="map-filter-status">
                   <option value="">Tümü</option>
                   <option value="open">Yeni</option>
                   <option value="in_review">İnceleniyor</option>
@@ -58,27 +58,30 @@
                   <option value="rejected">Reddedildi</option>
                 </select>
               </div>
+              <div class="map-filter-field map-filter-field--full">
+                <label for="map-filter-building">Bina</label>
+                <select class="form-select" id="map-filter-building">
+                  <option value="">Tüm binalar ve açık alanlar</option>
+                </select>
+              </div>
+            </div>
+            <div class="map-filter-meta">
+              <span id="issues-scope-text" class="text-xs text-muted" role="status" aria-live="polite">Bildirimler yükleniyor...</span>
+              <button type="button" id="map-filter-reset" class="link-reset-btn" hidden>Filtreleri temizle</button>
             </div>
           </div>
 
           <div class="map-sidebar-body">
-            <div id="session-created-list" class="session-created-list" hidden></div>
-
-            <div class="stage-note" role="status" style="margin-bottom: var(--space-2);">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-              <span>Harita üzerinden yeni sorun bildirebilirsiniz. Kapsamlı canlı bildirim listesi, filtreleme ve destekleme Aşama 6.3.3'te bağlanacaktır.</span>
-            </div>
-            <div class="empty-state">
-              <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-clipboard-list"></use></svg>
-              <p class="empty-state-title">Bildirim listesi Aşama 6.3.3'te yüklenecek</p>
-              <p class="text-xs" style="margin:0;">
-                Yeni bir kampüs sorunu bildirmek için yukarıdaki <strong>Sorun Bildir</strong> düğmesini kullanabilirsiniz.
-              </p>
+            <div id="issues-list-container" class="issues-list-container" aria-live="polite"></div>
+            <div id="issues-pagination" class="issues-pagination" hidden>
+              <button type="button" id="issues-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+              <span id="issues-page-label" class="text-xs text-muted">Sayfa 1</span>
+              <button type="button" id="issues-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
             </div>
           </div>
         </div>
 
-        <!-- Sorun Bildirme Form Paneli (Aşama 6.3.2) -->
+        <!-- Sorun Bildirme Form Paneli -->
         <div id="sidebar-report-view" class="sidebar-pane" hidden>
           <div class="map-sidebar-header report-panel-header">
             <div>
@@ -102,7 +105,6 @@
             <div id="report-form-alert" aria-live="polite"></div>
 
             <form id="issue-report-form" class="report-form" novalidate>
-              <!-- 1. Konum ve Mekânsal Doğrulama -->
               <section class="report-section" aria-label="Sorun konumu">
                 <div class="report-section-head">
                   <span class="form-label">1. Konum <span class="form-required" aria-hidden="true">*</span></span>
@@ -113,7 +115,6 @@
                 <span class="form-error" id="report-location-error" role="alert" hidden></span>
               </section>
 
-              <!-- 2. Kategori ve 30 m Benzer Sorun Kontrolü -->
               <div class="form-group">
                 <label class="form-label" for="report-category">2. Kategori <span class="form-required" aria-hidden="true">*</span></label>
                 <select class="form-select" id="report-category" name="category_code" aria-describedby="report-category-error" required>
@@ -124,7 +125,6 @@
 
               <div id="report-similar-box" class="report-similar-box" aria-live="polite" hidden></div>
 
-              <!-- 3. Başlık -->
               <div class="form-group">
                 <div class="form-label-row">
                   <label class="form-label" for="report-title">3. Başlık <span class="form-required" aria-hidden="true">*</span></label>
@@ -134,7 +134,6 @@
                 <span class="form-error" id="report-title-error" role="alert" hidden></span>
               </div>
 
-              <!-- 4. Açıklama -->
               <div class="form-group">
                 <div class="form-label-row">
                   <label class="form-label" for="report-description">4. Açıklama <span class="form-required" aria-hidden="true">*</span></label>
@@ -144,11 +143,10 @@
                 <span class="form-error" id="report-description-error" role="alert" hidden></span>
               </div>
 
-              <!-- 5. İsteğe Bağlı Fotoğraf -->
               <div class="form-group">
                 <label class="form-label" for="report-photo">5. Fotoğraf <span class="form-help">(İsteğe bağlı)</span></label>
                 <input class="form-control report-file-input" id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="report-photo-help report-photo-error">
-                <span class="form-help" id="report-photo-help">JPEG, PNG veya WEBP · En fazla 5 MB. EXIF/konum bilgileri sunucuda otomatik temizlenir.</span>
+                <span class="form-help" id="report-photo-help">JPEG, PNG veya WEBP · En fazla 5 MB. Fotoğraf konum/cihaz bilgileri sunucuda otomatik temizlenir.</span>
                 <span class="form-error" id="report-photo-error" role="alert" hidden></span>
 
                 <div id="report-photo-preview-wrap" class="photo-preview-wrap" hidden>
@@ -210,6 +208,8 @@
         </div>
 
         <aside id="map-layer-panel" class="layer-panel" aria-label="Harita katman kontrolleri" hidden></aside>
+
+        <aside id="issue-detail-drawer" class="detail-drawer" aria-label="Bildirim ayrıntıları" hidden></aside>
 
         <div id="campus-map" class="map-canvas" role="region" aria-label="SAÜ Esentepe Kampüsü harita tuvali"></div>
 

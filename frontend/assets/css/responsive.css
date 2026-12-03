@@ -6,8 +6,15 @@
   }
 
   .dashboard-grid,
-  .analysis-workspace {
+  .analysis-workspace,
+  .my-issues-layout {
     grid-template-columns: 1fr;
+  }
+
+  .detail-drawer--inline {
+    width: 100%;
+    position: static;
+    max-height: none;
   }
 
   .admin-shell {
@@ -236,5 +243,68 @@
 
   .site-footer {
     padding: var(--space-3);
+  }
+
+  .map-stage .detail-drawer {
+    top: 12%;
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-2);
+    width: auto;
+    max-width: none;
+  }
+
+  .my-issues-table-wrap {
+    display: none !important;
+  }
+
+  .my-issues-cards:not([hidden]) {
+    display: flex;
+  }
+}
+
+/* 320 px Dar Mobil Ekran Koruması */
+@media (max-width: 380px) {
+  .topbar {
+    padding: var(--space-2) var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .brand-link {
+    font-size: var(--text-md);
+  }
+
+  .page-main,
+  .home-main {
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+  }
+
+  .map-sidebar-header,
+  .report-panel-body {
+    padding: var(--space-3);
+  }
+
+  .map-sidebar-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-meta-dl {
+    grid-template-columns: 1fr;
+  }
+
+  .map-attribution-chip {
+    max-width: 62%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

@@ -438,8 +438,8 @@ Gereksiz sayfa çoğaltma ve büyük tek JavaScript dosyasından kaçınılır. 
 | 6.1 | Tasarım tokenları, ortak bileşenler, öğrenci/yönetici sayfa iskeletleri ve statik sunum | Tarayıcıda görsel onay, yeni bağımlılıkların belirlenmesi |
 | 6.2 | Kayıt, giriş, çıkış, oturum, rol bazlı navigasyon | Geçerli/geçersiz giriş ve rol kontrolü |
 | 6.3.1 | Canlı kampüs haritası, GeoServer WMS/WFS katmanları, katman paneli ve ana sayfa gerçek önizlemesi | Canlı harita, coğrafi örtüşme ve çevrimdışı dayanıklılık onayı (tamamlandı) |
-| 6.3.2 | Sorun bildirme, haritada konum seçimi, kampüs kontrolü ve 30 m benzer sorun uyarısı | Gerçek API ile konum/kategori doğrulama ve bildirim oluşturma |
-| 6.3.3 | Canlı bildirim listesi, filtreleme, detay, destekleme ve Bildirimlerim ekranı | Liste-harita senkronizasyonu, destekleme ve tarihçe |
+| 6.3.2 | Sorun bildirme, haritada konum seçimi, kampüs kontrolü ve 30 m benzer sorun uyarısı | Gerçek API ile konum/kategori doğrulama ve bildirim oluşturma (tamamlandı) |
+| 6.3.3 | Canlı bildirim listesi, filtreleme, detay, destekleme ve Bildirimlerim ekranı | Liste-harita senkronizasyonu, destekleme ve tarihçe (tamamlandı) |
 | 6.4 | Yönetici genel bakış ve bildirim yönetimi | Filtre/harita senkronizasyonu, güncelleme ve tarihçe |
 | 6.5 | Mekânsal analiz merkezi ve bakım öncelikleri | 6 analiz ailesi, lejant, metrik hesap ve veri kapsamı doğrulaması |
 | 6.6 | Responsive, erişilebilirlik, hata durumları ve entegrasyon kontrolleri | Masaüstü/mobil, regresyon ve görsel onay |

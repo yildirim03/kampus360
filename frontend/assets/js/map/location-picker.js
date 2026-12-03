@@ -9,8 +9,6 @@
  *   yanıtına (/api/issues/nearby) dayanır.
  */
 
-import { ISSUE_STATUSES } from "../core/constants.js";
-
 export function createLocationPicker({ campusMap, onPick }) {
   const ol = window.ol;
   if (!ol || !campusMap) {
@@ -143,46 +141,16 @@ export function createLocationPicker({ campusMap, onPick }) {
     pickerSource.clear();
   };
 
-  const showCreatedIssue = (issue) => {
+  const focusCreatedLocation = (issue) => {
     if (!issue || !issue.location) return;
-    const overlay = campusMap.getIssuesOverlayLayer();
-    if (!overlay) return;
-    const source = overlay.getSource();
-    if (!source) return;
-
     const lon = Number(issue.location.lon);
     const lat = Number(issue.location.lat);
     if (Number.isNaN(lon) || Number.isNaN(lat)) return;
-
-    const statusMeta = ISSUE_STATUSES[issue.status] || ISSUE_STATUSES.open;
     const coord3857 = ol.proj.fromLonLat([lon, lat]);
-    const feat = new ol.Feature({
-      geometry: new ol.geom.Point(coord3857),
-      issueId: issue.id,
-      title: issue.title,
-      status: issue.status,
-    });
-    feat.setStyle([
-      new ol.style.Style({
-        image: new ol.style.Circle({
-          radius: 13,
-          fill: new ol.style.Fill({ color: "rgba(37, 99, 235, 0.22)" }),
-        }),
-      }),
-      new ol.style.Style({
-        image: new ol.style.Circle({
-          radius: 8,
-          fill: new ol.style.Fill({ color: statusMeta.accent }),
-          stroke: new ol.style.Stroke({ color: "#FFFFFF", width: 2.5 }),
-        }),
-      }),
-    ]);
-
-    source.addFeature(feat);
     campusMap.view.animate({
       center: coord3857,
-      zoom: Math.max(campusMap.view.getZoom() || 16, 17),
-      duration: 320,
+      zoom: Math.max(campusMap.view.getZoom() || 16, 17.2),
+      duration: 300,
     });
   };
 
@@ -194,7 +162,7 @@ export function createLocationPicker({ campusMap, onPick }) {
     clearSelection,
     getSelection: () =>
       currentLonLat ? { lon: currentLonLat[0], lat: currentLonLat[1] } : null,
-    showCreatedIssue,
+    focusCreatedLocation,
     destroy: () => {
       setPicking(false);
       map.un("singleclick", handleMapClick);

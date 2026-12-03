@@ -287,3 +287,32 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - `1920×1080`, `1366×768`, `900×1024` ve `390×844` (mobil `map -> list` geçişi) ekranlarında yatay taşma yok (`overflowX: false`).
 - **Kullanıcı Tarayıcı Doğrulaması ve Onay:** Fotoğraflı ve fotoğrafsız bildirim oluşturma, kampüs sınırı doğrulaması, otomatik bina eşleştirme, fotoğraf önizleme, kayıt sonrası işaretçi gösterimi ve 30 m benzer bildirim uyarısı kullanıcı tarafından manuel olarak doğrulanmış ve Aşama 6.3.2 onaylanmıştır.
 - **Kapsam Notu ve Veri Hijyeni Takibi:** Sayfa yenilendiğinde daha önce oluşturulan bildirimlerin haritada kalıcı olarak yeniden yüklenmesi ve `Bildirimlerim` ekranının bağlanması Aşama 6.3.3 kapsamına alınmıştır. Manuel oluşturulan geliştirme test bildirimleri ve fotoğrafları sonraki aşamalarda doğrulama için şimdilik korunmakta olup (`uploads/issues/` Git dışındadır), ileride gerçek analiz sonuçlarını etkilememesi için kontrollü temizleme veya sentetik ayrıştırma gereksinimi `docs/PROJE_DURUMU.md` takip listesine işlenmiştir. Henüz yapılmayan manuel kontroller ile `R-08`, `R-09` ve `R-10` riskleri açık tutulmuştur.
+
+
+---
+
+## 2026-12-03 — Aşama 6.3.3: Canlı Bildirim Listesi, Kalıcı İşaretçiler, Detay, Destekleme ve Bildirimlerim
+
+### 1. Teknik Kararlar ve Yapılan Çalışmalar
+- **TK-32 (Tek Kaynaklı Kalıcı Harita İşaretçileri ve Çift Çizim Engeli):**
+  - `frontend/assets/js/map/issues-layer.js` ile mevcut `issuesOverlay` vektör katmanı `/api/issues` verisine bağlandı (`EPSG:4326 -> EPSG:3857`); `vw_issues_public` WMS ile çift çizim yapılmaz. Yeni bildirim oluşturulduğunda geçici ayrı işaretçi eklenmek yerine `/api/issues` üzerinden tek kaynaktan yenileme yapılıp yeni kaydın detay çekmecesi açılır.
+  - `UI_UX_TASARIM.md` §2.3 beş durum rengine ek olarak koyu dış kontur (`#0F172A`), beyaz halka (`#FFFFFF`), durum sembolü (`•`, `…`, `◆`, `✓`, `×`) ve seçili odak etiketi eklendi. Katman panelinde (`layer-panel.js`) `Sorun Bildirimleri` bağımsız açılır-kapanır katman haline getirildi ve 5 durum lejantı eklendi.
+- **TK-33 (Canlı Liste, Yarış-Koşulsuz Filtreleme ve R-09 Sayfalama Stratejisi):**
+  - `frontend/pages/map.html` ve `frontend/assets/js/pages/map.js` içinde kategori, durum ve adlandırılmış bina filtreleri `AbortController` + `listSeq` korumasıyla harita ve listeyi eş zamanlı güncelleyecek biçimde bağlandı.
+  - Backend'e onaysız dokunmadan R-09 `total_count` eksikliğine karşı `limit = PAGE_SIZE + 1` (`51`) sorgusuyla sonraki sayfa varlığı tespit edilir; `count` değeri asla bütün veri kümesi toplamı gibi sunulmaz ve sayfa kapsamı kullanıcıya açıkça belirtilir.
+- **TK-34 (Ortak Detay Çekmecesi, Destekleme ve Bildirimlerim):**
+  - `frontend/assets/js/components/issue-detail.js` oluşturuldu: `/harita` üzerinde haritayı kapatmayan `372 px` sağ detay çekmecesi (mobilde alttan panel), kronolojik durum geçmişi zaman çizelgesi, yalnızca izinli `photo_url` üzerinden fotoğraf görüntüleme (oturumsuz/yetkisiz durumda fotoğraf isteği atılmaz), CSRF korumalı `POST/DELETE /api/issues/<id>/support` (reddedilmiş kayıtlarda engelli, hata hâlinde sayı bozulmaz) ve 30 m benzer bildirim uyarısından formu kaybetmeden mevcut kaydı inceleme/destekleme bağlantısı tamamlandı.
+  - `frontend/pages/my-issues.html` ve `frontend/assets/js/pages/my-issues.js` ile `/bildirimlerim` ekranı `/api/issues/mine` üzerine bağlandı; masaüstü tablo + mobil kart görünümü, durum filtresi, doğru sonuç sayısı, detay/tarihçe/izinli fotoğraf ve `/harita?bildirim=<id>` derin bağlantılı `Haritada Göster` akışı eklendi.
+
+### 2. Doğrulama Sonuçları (Aşama 6.3.3)
+- **`.venv/bin/pytest -v` (izole `kampus360_test` DB):** **44/44 PASSED** (önceki 42 test + 2 yeni Aşama 6.3.3 testi: etkin filtre/Bildirimlerim işaretlemesi + sentetik dışlama, kategori/sayfalama, detay/tarihçe, fotoğraf erişim yetkisi, destekleme/tekrar/geri alma/reddedilmiş engel ve `Bildirimlerim` kullanıcı izolasyonu).
+- **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
+- **Headless Chrome CDP Doğrulaması (`http://127.0.0.1:5000`, salt okunur — yerel geliştirme verileri korunmuştur):**
+  - İlk açılış ve F5 yenileme sonrası mevcut 4 yerel bildirim hem listede hem haritada (`4/4`) yüklendi; `Sorun Bildirimleri` katmanı bağımsız açılıp kapandı; sağ detay çekmecesi (`372 px`) ve zaman çizelgesi açıldı; durum filtresi liste ve haritayı (`0/0`) eş zamanlı güncelledi; oturumsuzda `0` fotoğraf isteği, `0` konsol/JS hatası doğrulandı.
+  - Responsive matrisi (`1920×1080`, `1366×768`, `900×1024`, `390×844` ve önceki aşamadan açık kalan **`320×568` dar mobil** — `/harita`, `/`, `/giris`, `/kayit`): tümünde `overflowX: false`.
+- **Kullanıcı Tarayıcı Doğrulaması ve Onay (19 Manuel Kontrol):** Kalıcı harita işaretçileri, F5 sonrası kayıtların yeniden yüklenmesi, filtreleme, harita-liste-detay senkronizasyonu, fotoğraf görüntüleme, destekleme, desteği geri alma, 30 m benzer bildirim akışı ve `Bildirimlerim` sayfası kullanıcı tarafından 19 manuel kontrolle doğrulandı ve Aşama 6.3.3 onaylandı.
+- **Sonraki Aşama Kararları (R-08, R-09, R-10 ve Örtüşen İşaretçiler):**
+  - `R-09`: Aşama 6.4 başında `/api/issues` ve `/api/admin/issues` uç noktalarına geriye dönük uyumlu `total_count` eklenmesi ve frontend sayfalamasının buna göre güncellenmesi planlandı (henüz uygulanmadı).
+  - `R-10`: Mevcut SLD renklerinin bildirim işaretçileriyle görsel rekabeti doğrulandı; önerilen nötr harita sembolojisi ayrı bir görsel revizyon olarak değerlendirilecek (SLD dosyalarına dokunulmadı).
+  - Birbirine çok yakın veya aynı koordinattaki bildirim işaretçilerinin seçilebilirliği ileride değerlendirilmek üzere takip listesine alındı; `R-08` açık tutuldu.
+  - Yerel geliştirme hesapları, 4 manuel test bildirimi ve 1 yüklenen fotoğraf korundu; henüz yapılmayan ekran bazlı responsive/erişilebilirlik kontrolleri açık bırakıldı.
