@@ -1,7 +1,7 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-03  
-**Aktif Aşama:** Aşama 6.3.3 — Canlı Bildirim Listesi, Kalıcı Harita İşaretçileri, Bildirim Detayları, Destekleme ve Bildirimlerim (**Tamamlandı ve Onaylandı — Aşama 6.3 Bütünüyle Tamamlandı**)  
+**Aktif Aşama:** R-10 Harita Sembolojisi Revizyonu — Yardımcı Kampüs Katmanları (**Tamamlandı ve Onaylandı**)  
 **Sonraki Aşama:** Aşama 6.4 — Yönetici Genel Bakış ve Bildirim Yönetimi (**Onay Bekliyor**)
 
 ---
@@ -36,6 +36,7 @@
 - [x] `/bildirimlerim` ekranı (`frontend/pages/my-issues.html`, `frontend/assets/js/pages/my-issues.js`) `/api/issues/mine` ile bağlandı: yalnızca oturum açmış kullanıcının kayıtları, durum filtresi, doğru sonuç sayısı, masaüstü tablo + mobil kart düzeni, detay/tarihçe/izinli fotoğraf ve `/harita?bildirim=<id>` derin bağlantılı `Haritada Göster` akışı eklendi.
 - [x] Doğrulama tamamlandı: `pytest` (**44/44 PASSED**, izole `kampus360_test` DB'de liste/filtre/sayfalama, detay/tarihçe, fotoğraf yetkisi, destekleme/geri alma/reddedilmiş engel ve `Bildirimlerim` kullanıcı izolasyonu dahil), `ruff check` (**0 hata**) ve headless Chrome CDP (`1920×1080`, `1366×768`, `900×1024`, `390×844` ve önceki aşamadan açık kalan **`320×568` dar mobil** dahil tüm ekranlarda `overflowX: false`, 0 konsol/JS hatası, oturumsuz 0 fotoğraf isteği).
 - [x] Kullanıcı tarayıcı incelemesiyle **19 manuel kontrol** başarıyla tamamlandı ve Aşama 6.3.3 onaylandı: kalıcı harita işaretçileri, F5 sonrası kayıtların yeniden yüklenmesi, filtreleme, harita-liste-detay senkronizasyonu, fotoğraf görüntüleme, destekleme, desteği geri alma, 30 m benzer bildirim akışı ve `Bildirimlerim` sayfası doğrulandı.
+- [x] **R-10 Yardımcı Referans Katmanları Dengeli Semboloji Revizyonu (Tamamlandı ve Onaylandı):** `gis/styles/campus_boundary.sld` (`#0F766E`, `%4`), `campus_buildings.sld` (`#A3B9D4` `%85` / `#52769B`), `campus_roads.sld` (`#C9A36A` araç / `#459B85` kesikli yaya) ve GeoServer üzerinde yayımlanan canlı stiller güncellendi; ana sayfa WFS önizlemesi (`home.js`), OpenLayers katman paneli ve harita lejantı (`geoserver-layers.js`, `map.css`) birebir eşleştirildi. Bildirimlerin 5 durum rengi/sembolü korundu; öncesi/nötr/dengeli sabit kamera karşılaştırması ve kullanıcı tarayıcı incelemesiyle onaylandı (`44/44 pytest`, `0 ruff`, `0 konsol hatası`).
 
 ---
 
@@ -61,6 +62,6 @@
 | :---: | :--- | :---: | :--- |
 | **R-08** | **Toplulaştırılmış SQL VIEW'larda sentetik veri tutarsızlığı:** `vw_building_issue_stats`, `vw_issue_density_grid` ile `vw_issue_priority.nearby_open_count` ve `vw_issue_buffers_30m.cluster_size` alt sorguları gerçek ve sentetik kayıtları birlikte hesaplıyor; API'nin varsayılan `include_synthetic=false` kapsamıyla eşleşmiyor | **Yüksek** | **Aşama 6.5 Öncesi Zorunlu** — Mevcut SQL VIEW'lar şimdilik değiştirilmedi; 6.5 uygulamasından önce tüm analizlerde kapsam tutarlılığını garanti eden çözüm planlanıp test edilecek |
 | **R-09** | `GET /api/issues` ve `GET /api/admin/issues` yanıtlarında `total_count` eksikliği | Orta | **Aşama 6.4 Başı Planlandı** — `/api/issues` ve `/api/admin/issues` uç noktalarına geriye dönük uyumlu `total_count` eklenmesi ve frontend sayfalamasının buna göre güncellenmesi kararlaştırıldı (henüz uygulanmadı) |
-| **R-10** | Mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 durum ve harita paleti farkı | Orta | **Ayrı Görsel Revizyon Planlandı** — Mevcut SLD renklerinin bildirim işaretçileriyle görsel olarak rekabet ettiği doğrulandı; önerilen nötr harita sembolojisi ayrı bir görsel revizyon olarak değerlendirilecek (SLD dosyaları henüz değiştirilmedi) |
+| **R-10** | Mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 durum ve harita paleti farkı | Düşük (Kısmen Çözüldü) | **Yardımcı Kampüs Katmanları Tamamlandı (Onaylandı); 2 SLD Takibi Açık** — `campus_boundary.sld`, `campus_buildings.sld` ve `campus_roads.sld` onaylı dengeli kartografik palete geçirildi. Kalan iki uyumsuzluk planlı takip kapsamındadır: `issues_public.sld` durum renkleri **Aşama 6.4** kapsamında, `issue_buffers_30m.sld` tampon bölge renk uyumu **Aşama 6.5** kapsamında değerlendirilecek |
 | **R-02** | Esentepe Kampüsü'nde 181 binanın 138'inde (%76.2) OSM bina adı eksik; saha doğrulaması yok | Orta | **Belgelendi** — Arayüzde uydurma isim kullanılmayacak |
 | **R-07** | Çevrimdışı / internet kesintisinde ön yüz ve harita çalışabilirliği | Düşük | **Azaltıldı** — OpenLayers, Inter ve SVG ikonları yerel sunuluyor; 6.3'te OSM kesintisinde yerel GeoServer yedek gösterimi test edilecek |

@@ -33,10 +33,10 @@ function createPreviewMap({ targetEl, campusConfig, boundaryJson, roadsJson, bui
     source: new ol.source.Vector({ features: readFeatures(boundaryJson) }),
     zIndex: 10,
     style: new ol.style.Style({
-      fill: new ol.style.Fill({ color: "rgba(220, 38, 38, 0.05)" }),
+      fill: new ol.style.Fill({ color: "rgba(15, 118, 110, 0.04)" }),
       stroke: new ol.style.Stroke({
-        color: "#DC2626",
-        width: 2,
+        color: "#0F766E",
+        width: 2.2,
         lineDash: [8, 4],
       }),
     }),
@@ -44,16 +44,16 @@ function createPreviewMap({ targetEl, campusConfig, boundaryJson, roadsJson, bui
 
   const vehicleStyle = new ol.style.Style({
     stroke: new ol.style.Stroke({
-      color: "#D97706",
-      width: 1.8,
+      color: "#C9A36A",
+      width: 2,
       lineCap: "round",
     }),
   });
 
   const pedestrianStyle = new ol.style.Style({
     stroke: new ol.style.Stroke({
-      color: "#059669",
-      width: 1.3,
+      color: "#459B85",
+      width: 1.5,
       lineDash: [5, 3],
     }),
   });
@@ -71,8 +71,8 @@ function createPreviewMap({ targetEl, campusConfig, boundaryJson, roadsJson, bui
     source: new ol.source.Vector({ features: readFeatures(buildingsJson) }),
     zIndex: 30,
     style: new ol.style.Style({
-      fill: new ol.style.Fill({ color: "rgba(59, 130, 246, 0.72)" }),
-      stroke: new ol.style.Stroke({ color: "#1E3A8A", width: 0.9 }),
+      fill: new ol.style.Fill({ color: "rgba(163, 185, 212, 0.85)" }),
+      stroke: new ol.style.Stroke({ color: "#52769B", width: 1 }),
     }),
   });
 

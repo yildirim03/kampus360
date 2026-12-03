@@ -13,11 +13,11 @@
           <Title>Kampüs Binası</Title>
           <PolygonSymbolizer>
             <Fill>
-              <CssParameter name="fill">#3B82F6</CssParameter>
-              <CssParameter name="fill-opacity">0.70</CssParameter>
+              <CssParameter name="fill">#A3B9D4</CssParameter>
+              <CssParameter name="fill-opacity">0.85</CssParameter>
             </Fill>
             <Stroke>
-              <CssParameter name="stroke">#1E3A8A</CssParameter>
+              <CssParameter name="stroke">#52769B</CssParameter>
               <CssParameter name="stroke-width">1.0</CssParameter>
             </Stroke>
           </PolygonSymbolizer>

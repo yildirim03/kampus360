@@ -32,33 +32,33 @@ export const PEDESTRIAN_ROADS_CQL =
 export const VEHICLE_ROADS_CQL =
   "highway_type NOT IN ('footway','pedestrian','path','steps','cycleway')";
 
-// Mevcut SLD stilleriyle (R-10 kapsamında değiştirilmeden) birebir uyumlu lejant tanımları
+// R-10 onaylı dengeli kampüs SLD stilleriyle birebir uyumlu lejant tanımları
 export const CAMPUS_LEGEND_ITEMS = Object.freeze([
   {
     id: "boundary",
     label: "Kampüs Sınırı",
     swatchType: "boundary",
-    stroke: "#DC2626",
-    fill: "rgba(220, 38, 38, 0.08)",
+    stroke: "#0F766E",
+    fill: "rgba(15, 118, 110, 0.08)",
   },
   {
     id: "buildings",
     label: "Kampüs Binaları",
     swatchType: "polygon",
-    stroke: "#1E3A8A",
-    fill: "rgba(59, 130, 246, 0.72)",
+    stroke: "#52769B",
+    fill: "rgba(163, 185, 212, 0.85)",
   },
   {
     id: "vehicleRoads",
     label: "Araç Yolları",
     swatchType: "line",
-    stroke: "#D97706",
+    stroke: "#C9A36A",
   },
   {
     id: "pedestrianRoads",
     label: "Yaya Yolları",
     swatchType: "dashed-line",
-    stroke: "#059669",
+    stroke: "#459B85",
   },
 ]);
 

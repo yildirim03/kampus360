@@ -289,14 +289,14 @@ Sentetik veri ayrımı tüm analizlerde korunur. GeoServer katmanlarında sentet
 
 ## 5. Kartografik tasarım
 
-Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlanır. Harita altlığı sade; tematik katmanlar okunaklı olmalıdır. Aşağıdaki renkler öneridir; mevcut SLD'ler incelenmeden değiştirilmeyecektir. SLD değişikliği gerekiyorsa gerekçesi ve karşılaştırmalı önizleme kullanıcıya sunulur.
+Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlanır. Harita altlığı sade; tematik katmanlar okunaklı olmalıdır. R-10 harita sembolojisi revizyonu kapsamında yardımcı kampüs referans katmanları (kampüs sınırı, binalar, araç ve yaya yolları) kullanıcı onayıyla aşağıdaki dengeli kartografik palete geçirilmiş ve GeoServer SLD stilleriyle eşleştirilmiştir. `issues_public.sld` durum renk uyumu Aşama 6.4 kapsamında, `issue_buffers_30m.sld` tampon bölge renk uyumu ise Aşama 6.5 kapsamında ayrıca değerlendirilecektir.
 
-| Katman | Önerilen renk/biçim |
+| Katman | Onaylı / Önerilen renk ve biçim |
 | --- | --- |
-| Kampüs sınırı | `#0F766E`, kesikli belirgin çizgi, çok düşük opaklıklı dolgu |
-| Binalar | `#CBD5E1`, nötr poligon ve belirgin kenarlık |
-| Araç yolları | `#94A3B8`, belirgin çizgi |
-| Yaya yolları | `#C4A47C`, daha ince çizgi veya kesikli desen |
+| Kampüs sınırı *(onaylandı)* | `#0F766E`, kesikli belirgin çizgi (`2.5 px`, `8 4`), `%4` dolgu opaklığı |
+| Binalar *(onaylandı)* | `#A3B9D4` (`%85` opaklık) yumuşak çelik-mavi poligon, `#52769B` (`1.0 px`) kenarlık |
+| Araç yolları *(onaylandı)* | `#C9A36A`, sıcak toprak-kum çizgi (`2.4 px`) |
+| Yaya yolları *(onaylandı)* | `#459B85`, yumuşak yeşil-camgöbeği kesikli çizgi (`1.8 px`, `5 3`) |
 | Bildirim noktaları | Durum paleti; kontrastlı kontur ve seçili işaretçi vurgusu |
 | Tampon bölgeler | `#60A5FA`, yarı saydam dolgu ve görünür sınır |
 | Bina istatistikleri / yoğunluk ızgarası | Düşükten yükseğe sıralı renk ölçeği; sıfır ve veri yok ayrı |

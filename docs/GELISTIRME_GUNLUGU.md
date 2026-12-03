@@ -316,3 +316,26 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - `R-10`: Mevcut SLD renklerinin bildirim işaretçileriyle görsel rekabeti doğrulandı; önerilen nötr harita sembolojisi ayrı bir görsel revizyon olarak değerlendirilecek (SLD dosyalarına dokunulmadı).
   - Birbirine çok yakın veya aynı koordinattaki bildirim işaretçilerinin seçilebilirliği ileride değerlendirilmek üzere takip listesine alındı; `R-08` açık tutuldu.
   - Yerel geliştirme hesapları, 4 manuel test bildirimi ve 1 yüklenen fotoğraf korundu; henüz yapılmayan ekran bazlı responsive/erişilebilirlik kontrolleri açık bırakıldı.
+
+
+---
+
+## 2026-12-03 — R-10 Harita Sembolojisi Revizyonu (Yardımcı Kampüs Referans Katmanları)
+
+### 1. Uygulanan Kartografik Değişiklikler
+- **TK-35 (Onaylı Dengeli Kartografik Referans Paleti — SLD + GeoServer + Frontend Tutarlılığı):**
+  - İlk aşamada denenen nötr gri paletin (`#CBD5E1`/`#94A3B8`/`#C4A47C`) kullanıcı incelemesinde özellikle ana sayfa önizlemesinde fazla soluk bulunması üzerine ilk canlı tasarım ile yüksek okunabilirlik arasında dengeli palete geçildi:
+  - `gis/styles/campus_boundary.sld`: `#0F766E` koyu camgöbeği kesikli çizgi (`2.5 px`, `8 4`) ve `%4` (`0.04`) dolgu opaklığı.
+  - `gis/styles/campus_buildings.sld`: `#A3B9D4` yumuşak çelik-mavi dolgu (`%85` / `0.85` opaklık) ve `#52769B` (`1.0 px`) kenarlık; `MaxScaleDenominator: 12000` ve beyaz halolu bina etiketi kuralları aynen korundu.
+  - `gis/styles/campus_roads.sld`: Araç yolları `#C9A36A` (`2.4 px`), yaya yolları `#459B85` kesikli çizgi (`1.8 px`, `5 3`).
+  - `scripts/configure_geoserver.py` ile GeoServer üzerinde yayımlanan canlı `kampus360:campus_boundary`, `kampus360:campus_buildings` ve `kampus360:campus_roads` stilleri güncellendi (WFS `BASIC` salt okunur güvenlik ayarı korundu).
+  - Ana sayfa WFS kampüs önizlemesi (`frontend/assets/js/pages/home.js`) ile OpenLayers katman paneli ve harita lejantı (`frontend/assets/js/map/geoserver-layers.js`, `frontend/assets/css/map.css`) birebir aynı dengeli palete eşleştirildi; 5 bildirim durum rengi, sembolü ve seçili işaretçi davranışı değiştirilmedi.
+- **R-10 Kapsamında Kalan (Dokunulmayan) Diğer SLD Farkları:**
+  - `gis/styles/issues_public.sld` (`vw_issues_public`): `open` (`#DC2626`), `planned` (`#2563EB`), `rejected` (`#64748B`) renkleri `UI_UX_TASARIM.md` §2.3 paletiyle (`#2563EB`, `#8B5CF6`, `#EF4444`) farklıdır; öğrenci haritası vektör `issuesOverlay` kullandığından etkilenmez, ancak QGIS / yönetici WMS kullanımında Aşama 6.4/6.5 öncesinde değerlendirilmelidir.
+  - `gis/styles/issue_buffers_30m.sld`: Kırmızı (`#EF4444`/`#B91C1C`) dolgu/çizgi ile §5 önerisi yarı saydam mavi (`#60A5FA`) arasında fark mevcuttur; Aşama 6.5 öncesinde değerlendirilmelidir.
+
+### 2. Karşılaştırmalı Doğrulama ve Test Sonuçları
+- **Öncesi / Sonrası Sabit Kamera Karşılaştırması (Headless Chrome CDP):** `1920×1080` genel görünüm, `[30.3292, 40.7418]` `zoom=17.3` yakın ölçek (bina isimleri + bildirim işaretçileri), OSM kapalı + katman paneli açık görünüm, ana sayfa WFS önizlemesi ve `390×844` mobil görünümde karşılaştırmalı doğrulama yapıldı: bildirim işaretçileri binalar ve yollardan net biçimde ayrıştı, bina isimleri korundu, **0 konsol hatası ve 0 JS istisnası** gözlendi.
+- **`.venv/bin/pytest -v`:** **44/44 PASSED**.
+- **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
+- **Kullanıcı Onayı ve Takip Kaydı:** R-10 kapsamında uygulanan dengeli kartografik renk paleti kullanıcı tarafından tarayıcı incelemesiyle onaylandı; yardımcı kampüs katmanlarının semboloji revizyonu tamamlandı olarak kapatıldı. Kalan iki SLD uyumu (`issues_public.sld` -> **Aşama 6.4**, `issue_buffers_30m.sld` -> **Aşama 6.5**), `R-08`, `R-09` ve örtüşen bildirim işaretçilerinin seçilebilirliği takip listesinde açık tutulmuştur. Veritabanı geometrileri, SQL VIEW'lar, kullanıcı hesapları, 4 manuel test bildirimi ve 1 yüklenen fotoğraf değiştirilmeden korundu.

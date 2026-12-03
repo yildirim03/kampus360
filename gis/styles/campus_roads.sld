@@ -37,7 +37,7 @@
           </ogc:Filter>
           <LineSymbolizer>
             <Stroke>
-              <CssParameter name="stroke">#059669</CssParameter>
+              <CssParameter name="stroke">#459B85</CssParameter>
               <CssParameter name="stroke-width">1.8</CssParameter>
               <CssParameter name="stroke-dasharray">5 3</CssParameter>
             </Stroke>
@@ -49,7 +49,7 @@
           <ElseFilter/>
           <LineSymbolizer>
             <Stroke>
-              <CssParameter name="stroke">#D97706</CssParameter>
+              <CssParameter name="stroke">#C9A36A</CssParameter>
               <CssParameter name="stroke-width">2.4</CssParameter>
               <CssParameter name="stroke-linecap">round</CssParameter>
             </Stroke>

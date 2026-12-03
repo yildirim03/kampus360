@@ -13,11 +13,11 @@
           <Title>SAÜ Esentepe Kampüs Sınırı</Title>
           <PolygonSymbolizer>
             <Fill>
-              <CssParameter name="fill">#DC2626</CssParameter>
-              <CssParameter name="fill-opacity">0.06</CssParameter>
+              <CssParameter name="fill">#0F766E</CssParameter>
+              <CssParameter name="fill-opacity">0.04</CssParameter>
             </Fill>
             <Stroke>
-              <CssParameter name="stroke">#DC2626</CssParameter>
+              <CssParameter name="stroke">#0F766E</CssParameter>
               <CssParameter name="stroke-width">2.5</CssParameter>
               <CssParameter name="stroke-dasharray">8 4</CssParameter>
             </Stroke>
