@@ -1,13 +1,21 @@
 /**
- * Kampüs360 — Aşama 6.1 Ortak Sayfa Kabuğu Başlatıcısı
- * Gezinme çubuğu, altbilgi, parola görünürlük düğmesi ve mobil görünüm geçişini yönetir.
+ * Kampüs360 — Ortak Sayfa Kabuğu Başlatıcısı
+ * Rol bazlı gezinme çubuğu, yönetici menüsü, oturum kontrolü, altbilgi,
+ * parola görünürlük düğmesi ve mobil görünüm geçişini yönetir.
  */
 
-import { fetchSession } from "../core/auth.js";
+import { buildLoginRedirectUrl, fetchSession } from "../core/auth.js";
+import { ROUTES } from "../core/constants.js";
 import { mountAdminSidebar, mountFooter, mountStudentTopbar } from "../components/nav.js";
+import { createIcon, el } from "../components/ui.js";
+
+let shellInitPromise = null;
 
 function initPasswordToggles() {
   document.querySelectorAll("[data-password-toggle]").forEach((btn) => {
+    if (btn.dataset.toggleBound === "true") return;
+    btn.dataset.toggleBound = "true";
+
     const targetId = btn.getAttribute("data-password-toggle");
     const input = targetId ? document.getElementById(targetId) : null;
     if (!input) return;
@@ -30,6 +38,9 @@ function initMobileMapSwitch() {
   if (!workspace) return;
   const buttons = document.querySelectorAll("[data-switch-view]");
   buttons.forEach((btn) => {
+    if (btn.dataset.switchBound === "true") return;
+    btn.dataset.switchBound = "true";
+
     btn.addEventListener("click", () => {
       const targetView = btn.getAttribute("data-switch-view");
       if (!targetView) return;
@@ -44,32 +55,88 @@ function initMobileMapSwitch() {
   });
 }
 
-async function bootstrap() {
-  const session = await fetchSession();
+function syncHomeHeroActions(session) {
+  const actionsWrap = document.getElementById("home-hero-actions");
+  if (!actionsWrap || !session || !session.authenticated || !session.user) return;
 
-  const studentNavMount = document.getElementById("student-topbar-mount");
-  if (studentNavMount) {
-    mountStudentTopbar(studentNavMount, session);
-  }
+  actionsWrap.querySelectorAll("[data-guest-action]").forEach((node) => node.remove());
 
-  const adminSidebar = document.getElementById("admin-sidebar");
-  if (adminSidebar) {
-    const backdrop = document.getElementById("admin-sidebar-backdrop");
-    const toggleBtn = document.getElementById("admin-menu-toggle");
-    mountAdminSidebar(adminSidebar, backdrop, toggleBtn);
-    const adminUserEl = document.getElementById("admin-user-label");
-    if (adminUserEl && session.authenticated && session.user) {
-      adminUserEl.textContent = session.user.full_name || session.user.email;
-    }
-  }
+  if (actionsWrap.querySelector("[data-auth-action]")) return;
 
-  const footerMount = document.getElementById("site-footer-mount");
-  if (footerMount) {
-    mountFooter(footerMount);
-  }
-
-  initPasswordToggles();
-  initMobileMapSwitch();
+  const isAdmin = session.user.role === "admin";
+  const secondaryAction = el(
+    "a",
+    {
+      className: "btn btn-secondary btn-lg",
+      href: isAdmin ? ROUTES.adminDashboard : ROUTES.myIssues,
+      "data-auth-action": "true",
+    },
+    [
+      createIcon(isAdmin ? "layout-dashboard" : "clipboard-list", "icon icon-sm"),
+      el("span", { text: isAdmin ? "Yönetim Paneli" : "Bildirimlerim" }),
+    ]
+  );
+  actionsWrap.appendChild(secondaryAction);
 }
 
-bootstrap();
+function enforceClientSessionGuard(session) {
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const isAdminRoute = path === ROUTES.adminDashboard || path.startsWith(`${ROUTES.adminDashboard}/`);
+  const isProtectedRoute = path === ROUTES.myIssues || isAdminRoute;
+
+  if (isProtectedRoute && (!session || !session.authenticated)) {
+    window.location.replace(buildLoginRedirectUrl("oturum_bitti"));
+    return false;
+  }
+
+  if (isAdminRoute && session.user && session.user.role !== "admin") {
+    window.location.replace(ROUTES.map);
+    return false;
+  }
+
+  return true;
+}
+
+export function initShell() {
+  if (shellInitPromise) {
+    return shellInitPromise;
+  }
+
+  shellInitPromise = (async () => {
+    const session = await fetchSession();
+
+    if (!enforceClientSessionGuard(session)) {
+      return session;
+    }
+
+    const studentNavMount = document.getElementById("student-topbar-mount");
+    if (studentNavMount) {
+      mountStudentTopbar(studentNavMount, session);
+    }
+
+    const adminSidebar = document.getElementById("admin-sidebar");
+    if (adminSidebar) {
+      const backdrop = document.getElementById("admin-sidebar-backdrop");
+      const toggleBtn = document.getElementById("admin-menu-toggle");
+      mountAdminSidebar(adminSidebar, backdrop, toggleBtn, session);
+    }
+
+    const footerMount = document.getElementById("site-footer-mount");
+    if (footerMount) {
+      mountFooter(footerMount);
+    }
+
+    syncHomeHeroActions(session);
+    initPasswordToggles();
+    initMobileMapSwitch();
+
+    return session;
+  })();
+
+  return shellInitPromise;
+}
+
+// Doğrudan shell.js yükleyen sayfalarda kabuğu otomatik başlat
+if (document.querySelector('script[src*="/pages/shell.js"]')) {
+  initShell();
+}

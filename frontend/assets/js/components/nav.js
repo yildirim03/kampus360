@@ -1,8 +1,9 @@
 /**
- * Kampüs360 — Ortak Öğrenci Üst Çubuğu, Yönetici Lacivert Sol Menüsü ve Akademik Altbilgi
+ * Kampüs360 — Rol Bazlı Navigasyon (Oturumsuz, Öğrenci, Yönetici), Kullanıcı Menüsü ve CSRF Çıkış
  */
 
 import { ACADEMIC_DISCLAIMER, ROUTES } from "../core/constants.js";
+import { logoutUser } from "../core/auth.js";
 import { createIcon, el } from "./ui.js";
 
 function isCurrentPath(targetPath) {
@@ -11,11 +12,175 @@ function isCurrentPath(targetPath) {
   return current === target;
 }
 
+async function handleLogoutClick(buttonEl, feedbackEl) {
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.setAttribute("aria-busy", "true");
+  }
+  try {
+    const result = await logoutUser();
+    const reason = result.expired ? "oturum_bitti" : "cikis";
+    window.location.assign(`${ROUTES.login}?durum=${reason}`);
+  } catch (err) {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.removeAttribute("aria-busy");
+    }
+    const msg = (err && err.message) || "Çıkış işlemi sırasında bir hata oluştu.";
+    if (feedbackEl) {
+      feedbackEl.textContent = msg;
+      feedbackEl.hidden = false;
+    } else {
+      showTopNotice(msg, "danger");
+    }
+  }
+}
+
+export function showTopNotice(message, variant = "info") {
+  let banner = document.getElementById("global-live-notice");
+  if (!banner) {
+    banner = el("div", {
+      id: "global-live-notice",
+      className: "global-notice",
+      role: variant === "danger" ? "alert" : "status",
+      "aria-live": "polite",
+    });
+    const main = document.getElementById("main-content");
+    if (main && main.parentNode) {
+      main.parentNode.insertBefore(banner, main);
+    } else {
+      document.body.prepend(banner);
+    }
+  }
+  banner.textContent = "";
+  const iconName = variant === "danger" ? "circle-x" : "info";
+  const closeBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "global-notice-close",
+      "aria-label": "Bildirimi kapat",
+      onClick: () => banner.remove(),
+    },
+    [createIcon("x", "icon icon-sm")]
+  );
+  banner.append(
+    el("div", { className: `global-notice-inner global-notice--${variant}` }, [
+      createIcon(iconName, "icon icon-sm"),
+      el("span", { text: message }),
+      closeBtn,
+    ])
+  );
+}
+
+function createUserMenu(user) {
+  const isAdmin = user.role === "admin";
+  const displayName = user.full_name || user.email || "Kullanıcı";
+  const roleShort = isAdmin ? "Yönetici" : "Kampüs Kullanıcısı";
+
+  const wrapper = el("div", { className: "user-menu" });
+  const trigger = el(
+    "button",
+    {
+      type: "button",
+      className: "user-menu-trigger",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+    },
+    [
+      el("span", { className: "user-menu-avatar", "aria-hidden": "true" }, [
+        createIcon(isAdmin ? "shield" : "user", "icon icon-sm"),
+      ]),
+      el("span", { className: "user-menu-meta" }, [
+        el("span", { className: "user-menu-name", text: displayName }),
+        el("span", { className: "user-menu-role", text: roleShort }),
+      ]),
+    ]
+  );
+
+  const dropdown = el("div", { className: "user-menu-dropdown", role: "menu", hidden: true });
+  const headerInfo = el("div", { className: "user-menu-header" }, [
+    el("div", { className: "user-menu-header-name", text: displayName }),
+    el("div", { className: "user-menu-header-email", text: user.email || "" }),
+  ]);
+  dropdown.appendChild(headerInfo);
+
+  const menuLinks = isAdmin
+    ? [
+        { href: ROUTES.adminDashboard, label: "Genel Bakış", icon: "layout-dashboard" },
+        { href: ROUTES.adminIssues, label: "Bildirim Yönetimi", icon: "clipboard-list" },
+        { href: ROUTES.adminAnalysis, label: "Mekânsal Analiz", icon: "layers" },
+        { href: ROUTES.adminPriority, label: "Bakım Öncelikleri", icon: "chart-column" },
+        { href: ROUTES.map, label: "Kampüs Haritası", icon: "map" },
+      ]
+    : [
+        { href: ROUTES.map, label: "Kampüs Haritası", icon: "map" },
+        { href: ROUTES.myIssues, label: "Bildirimlerim", icon: "clipboard-list" },
+      ];
+
+  menuLinks.forEach((item) => {
+    dropdown.appendChild(
+      el("a", { className: "user-menu-item", href: item.href, role: "menuitem" }, [
+        createIcon(item.icon, "icon icon-sm"),
+        el("span", { text: item.label }),
+      ])
+    );
+  });
+
+  const logoutError = el("div", {
+    className: "user-menu-error",
+    role: "alert",
+    hidden: true,
+  });
+  const logoutBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "user-menu-item user-menu-item--danger",
+      role: "menuitem",
+    },
+    [createIcon("log-out", "icon icon-sm"), el("span", { text: "Çıkış Yap" })]
+  );
+  logoutBtn.addEventListener("click", () => handleLogoutClick(logoutBtn, logoutError));
+
+  dropdown.append(el("div", { className: "user-menu-divider" }), logoutError, logoutBtn);
+
+  const closeMenu = () => {
+    dropdown.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+  };
+
+  trigger.addEventListener("click", (evt) => {
+    evt.stopPropagation();
+    const willOpen = dropdown.hidden;
+    dropdown.hidden = !willOpen;
+    trigger.setAttribute("aria-expanded", String(willOpen));
+  });
+
+  document.addEventListener("click", (evt) => {
+    if (!wrapper.contains(evt.target) && !dropdown.hidden) {
+      closeMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (evt) => {
+    if (evt.key === "Escape" && !dropdown.hidden) {
+      closeMenu();
+      trigger.focus();
+    }
+  });
+
+  wrapper.append(trigger, dropdown);
+  return wrapper;
+}
+
 export function mountStudentTopbar(mountEl, session) {
   if (!mountEl) return;
   mountEl.textContent = "";
 
   const header = el("header", { className: "topbar", role: "banner" });
+  const isAuth = Boolean(session && session.authenticated && session.user);
+  const isAdmin = isAuth && session.user.role === "admin";
 
   const brand = el("a", { className: "brand-link", href: ROUTES.home }, [
     el("span", { className: "brand-mark" }, [createIcon("map-pin", "icon icon-sm")]),
@@ -33,14 +198,17 @@ export function mountStudentTopbar(mountEl, session) {
     [createIcon("menu", "icon")]
   );
 
-  const navItems = [
-    { href: ROUTES.map, label: "Kampüs Haritası", icon: "map" },
-  ];
-  if (session.authenticated) {
+  const navItems = [{ href: ROUTES.map, label: "Kampüs Haritası", icon: "map" }];
+  if (isAuth && !isAdmin) {
     navItems.push({ href: ROUTES.myIssues, label: "Bildirimlerim", icon: "clipboard-list" });
   }
-  if (session.authenticated && session.user && session.user.role === "admin") {
-    navItems.push({ href: ROUTES.adminDashboard, label: "Yönetim Paneli", icon: "shield" });
+  if (isAdmin) {
+    navItems.push(
+      { href: ROUTES.adminDashboard, label: "Genel Bakış", icon: "layout-dashboard" },
+      { href: ROUTES.adminIssues, label: "Bildirim Yönetimi", icon: "clipboard-list" },
+      { href: ROUTES.adminAnalysis, label: "Mekânsal Analiz", icon: "layers" },
+      { href: ROUTES.adminPriority, label: "Bakım Öncelikleri", icon: "chart-column" }
+    );
   }
 
   const nav = el(
@@ -60,19 +228,38 @@ export function mountStudentTopbar(mountEl, session) {
   );
 
   const actions = el("div", { className: "topbar-actions" });
-  if (session.authenticated && session.user) {
-    actions.appendChild(
-      el("a", { className: "btn btn-primary btn-sm", href: `${ROUTES.map}#bildir` }, [
-        createIcon("plus", "icon icon-sm"),
-        el("span", { text: "Sorun Bildir" }),
-      ])
+  if (isAuth) {
+    if (!isAdmin) {
+      // Aşama 6.3'e kadar işlevsel olmayan Sorun Bildir eylemi dürüst biçimde belirtilir
+      const reportBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-primary btn-sm",
+          title: "Sorun bildirme özelliği Aşama 6.3'te harita entegrasyonuyla etkinleştirilecektir.",
+          onClick: () =>
+            showTopNotice(
+              "Sorun bildirme özelliği harita konum seçimiyle birlikte bir sonraki aşamada (Aşama 6.3) etkinleştirilecektir.",
+              "info"
+            ),
+        },
+        [createIcon("plus", "icon icon-sm"), el("span", { text: "Sorun Bildir" })]
+      );
+      actions.appendChild(reportBtn);
+    }
+
+    actions.appendChild(createUserMenu(session.user));
+
+    const quickLogout = el(
+      "button",
+      {
+        type: "button",
+        className: "btn btn-secondary btn-sm",
+        onClick: () => handleLogoutClick(quickLogout, null),
+      },
+      [createIcon("log-out", "icon icon-sm"), el("span", { text: "Çıkış Yap" })]
     );
-    actions.appendChild(
-      el("span", {
-        className: "text-sm text-muted",
-        text: session.user.full_name || session.user.email,
-      })
-    );
+    actions.appendChild(quickLogout);
   } else {
     actions.appendChild(
       el(
@@ -82,7 +269,7 @@ export function mountStudentTopbar(mountEl, session) {
           href: ROUTES.login,
           "aria-current": isCurrentPath(ROUTES.login) ? "page" : undefined,
         },
-        [createIcon("log-in", "icon icon-sm"), el("span", { text: "Giriş" })]
+        [createIcon("log-in", "icon icon-sm"), el("span", { text: "Giriş Yap" })]
       )
     );
     actions.appendChild(
@@ -115,7 +302,7 @@ export function mountStudentTopbar(mountEl, session) {
   mountEl.appendChild(header);
 }
 
-export function mountAdminSidebar(sidebarEl, backdropEl, toggleBtn) {
+export function mountAdminSidebar(sidebarEl, backdropEl, toggleBtn, session) {
   if (!sidebarEl) return;
   sidebarEl.textContent = "";
 
@@ -147,14 +334,32 @@ export function mountAdminSidebar(sidebarEl, backdropEl, toggleBtn) {
     )
   );
 
+  const sidebarLogoutBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "admin-nav-link admin-nav-btn",
+      onClick: () => handleLogoutClick(sidebarLogoutBtn, null),
+    },
+    [createIcon("log-out", "icon icon-sm"), el("span", { text: "Çıkış Yap" })]
+  );
+
   const footerNav = el("div", { className: "admin-sidebar-footer" }, [
     el("a", { className: "admin-nav-link", href: ROUTES.map }, [
       createIcon("map", "icon icon-sm"),
       el("span", { text: "Kampüs Haritası" }),
     ]),
+    sidebarLogoutBtn,
   ]);
 
   sidebarEl.append(brand, nav, footerNav);
+
+  // Yönetici üst çubuğunda kullanıcı menüsünü bağla
+  const adminUserMount = document.getElementById("admin-user-label");
+  if (adminUserMount && session && session.authenticated && session.user) {
+    adminUserMount.textContent = "";
+    adminUserMount.appendChild(createUserMenu(session.user));
+  }
 
   const closeSidebar = () => {
     sidebarEl.classList.remove("is-open");

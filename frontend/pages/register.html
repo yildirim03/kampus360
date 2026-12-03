@@ -61,36 +61,34 @@
             Akademik pilot uygulama için temel hesap bilgilerinizi girin.
           </p>
 
-          <div id="register-alert">
-            <div class="stage-note" role="status">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-              <span>Geçici iskelet görünümü: <code>/api/auth/register</code> bağlantısı Aşama 6.2'de etkinleştirilecektir.</span>
-            </div>
-          </div>
+          <div id="register-alert" aria-live="polite" style="margin-bottom: var(--space-4);"></div>
 
           <form id="register-form" novalidate>
             <div class="form-group">
               <label class="form-label" for="reg-fullname">Ad Soyad <span class="form-required" aria-hidden="true">*</span></label>
-              <input class="form-control" id="reg-fullname" name="full_name" type="text" autocomplete="name" minlength="2" maxlength="120" placeholder="Adınız Soyadınız" required disabled>
+              <input class="form-control" id="reg-fullname" name="full_name" type="text" autocomplete="name" minlength="2" maxlength="120" placeholder="Adınız Soyadınız" aria-describedby="reg-fullname-error" required>
+              <span class="form-error" id="reg-fullname-error" role="alert" hidden></span>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="reg-email">E-posta <span class="form-required" aria-hidden="true">*</span></label>
-              <input class="form-control" id="reg-email" name="email" type="email" autocomplete="email" placeholder="ornek@alanadi.com" required disabled>
+              <input class="form-control" id="reg-email" name="email" type="email" autocomplete="email" maxlength="255" placeholder="ornek@alanadi.com" aria-describedby="reg-email-error" required>
+              <span class="form-error" id="reg-email-error" role="alert" hidden></span>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="reg-password">Parola <span class="form-required" aria-hidden="true">*</span></label>
               <div class="input-password-wrap">
-                <input class="form-control" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required disabled>
+                <input class="form-control" id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="reg-password-help reg-password-error" required>
                 <button type="button" class="input-password-toggle" data-password-toggle="reg-password" aria-label="Parolayı göster" aria-pressed="false">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-eye"></use></svg>
                 </button>
               </div>
-              <span class="form-help">En az 8 karakter, en az bir harf ve en az bir rakam içermelidir.</span>
+              <span class="form-help" id="reg-password-help">En az 8 karakter, en az bir harf ve en az bir rakam içermelidir.</span>
+              <span class="form-error" id="reg-password-error" role="alert" hidden></span>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" disabled>Kayıt Ol (Aşama 6.2)</button>
+            <button type="submit" id="register-submit" class="btn btn-primary btn-block">Kayıt Ol</button>
           </form>
 
           <p class="text-sm text-muted" style="margin-top: var(--space-5); margin-bottom: 0;">
@@ -102,6 +100,6 @@
 
     <div id="site-footer-mount"></div>
   </div>
-  <script type="module" src="/assets/js/pages/shell.js"></script>
+  <script type="module" src="/assets/js/pages/register.js"></script>
 </body>
 </html>

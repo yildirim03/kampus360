@@ -1,14 +1,16 @@
-"""Aşama 6.1 — Frontend sayfa yolları, RBAC erişim kontrolü ve yerel statik varlık testleri."""
+"""Aşama 6.1–6.2 — Frontend sayfa yolları, kimlik doğrulama akışları ve RBAC testleri."""
 
 from __future__ import annotations
 
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 
+from app.config import PROJECT_ROOT
 from app.db import get_db
 
 PUBLIC_PAGES = ("/", "/giris", "/kayit", "/harita")
@@ -31,6 +33,8 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/components/ui.js",
     "/assets/js/components/nav.js",
     "/assets/js/pages/shell.js",
+    "/assets/js/pages/login.js",
+    "/assets/js/pages/register.js",
     "/assets/icons/sprite.svg",
     "/assets/vendor/ol/ol.js",
     "/assets/vendor/ol/ol.css",
@@ -156,3 +160,150 @@ def test_local_static_assets_and_path_traversal_protection(client: FlaskClient) 
     page_404 = client.get("/olmayan-sayfa")
     assert page_404.status_code == 404
     assert "text/html" in page_404.content_type
+
+
+def test_auth_pages_active_forms_and_no_stage_placeholders(client: FlaskClient) -> None:
+    """Giriş ve kayıt sayfaları etkin formlara sahip olmalı, geçici aşama uyarısı içermemelidir."""
+    login_html = client.get("/giris").get_data(as_text=True)
+    assert "/assets/js/pages/login.js" in login_html
+    assert "data-password-toggle=\"login-password\"" in login_html
+    assert "id=\"login-email-error\"" in login_html
+    assert "disabled" not in login_html
+    assert "Aşama 6.1" not in login_html
+    assert "Aşama 6.2" not in login_html
+
+    register_html = client.get("/kayit").get_data(as_text=True)
+    assert "/assets/js/pages/register.js" in register_html
+    assert "data-password-toggle=\"reg-password\"" in register_html
+    assert "id=\"reg-password-error\"" in register_html
+    assert "disabled" not in register_html
+    assert "Aşama 6.1" not in register_html
+    assert "Aşama 6.2" not in register_html
+
+
+def test_stage62_register_session_persistence_rbac_and_csrf_logout(
+    app: Flask, frontend_users: None
+) -> None:
+    """Kayıt doğrulamaları, oturum sürekliliği, rol kısıtı ve CSRF korumalı çıkış uçtan uca."""
+    c = app.test_client()
+    email = "fe_new_student@example.invalid"
+
+    # Geçersiz e-posta ve zayıf parolalar reddedilmeli
+    bad_email = c.post(
+        "/api/auth/register",
+        json={"full_name": "Test Öğrenci", "email": "gecersiz", "password": "Password1"},
+    )
+    assert bad_email.status_code == 400
+
+    for weak_pw in ("Kisa1", "sadeceharfler", "12345678"):
+        weak = c.post(
+            "/api/auth/register",
+            json={"full_name": "Test Öğrenci", "email": email, "password": weak_pw},
+        )
+        assert weak.status_code == 400
+
+    # Geçerli kayıt: yalnız student rolüyle açılır ve oturum başlar
+    reg = c.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Aşama 6.2 Test Öğrencisi",
+            "email": email,
+            "password": "GucluParola123",
+            "role": "admin",
+        },
+    )
+    assert reg.status_code == 201
+    reg_data = reg.get_json()
+    assert reg_data["user"]["role"] == "student"
+    assert reg_data["user"]["account_verified_university"] is False
+    csrf_token = reg_data["csrf_token"]
+    assert isinstance(csrf_token, str) and len(csrf_token) >= 16
+
+    # Mükerrer e-posta reddedilmeli
+    dup = c.post(
+        "/api/auth/register",
+        json={
+            "full_name": "İkinci Deneme",
+            "email": email,
+            "password": "GucluParola123",
+        },
+    )
+    assert dup.status_code == 409
+
+    # Sayfa yenileme simülasyonu: oturum çereziyle /api/auth/me ve sayfalar korunur
+    me = c.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.get_json()["authenticated"] is True
+    assert me.get_json()["user"]["email"] == email
+
+    assert c.get("/harita").status_code == 200
+    assert c.get("/bildirimlerim").status_code == 200
+    assert c.get("/yonetim").status_code == 403
+
+    # CSRF olmadan çıkış reddedilmeli
+    no_csrf_logout = c.post("/api/auth/logout")
+    assert no_csrf_logout.status_code == 403
+
+    # Geçerli CSRF ile çıkış başarılı olmalı ve oturum tamamen kapanmalı
+    logout = c.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    assert logout.status_code == 200
+
+    me_after = c.get("/api/auth/me")
+    assert me_after.status_code == 200
+    assert me_after.get_json()["authenticated"] is False
+
+    blocked = c.get("/bildirimlerim")
+    assert blocked.status_code == 302
+    assert "/giris" in blocked.headers.get("Location", "")
+
+
+def test_stage62_login_failures_admin_flow_and_logout(
+    app: Flask, frontend_users: None
+) -> None:
+    """Başarısız giriş 401 dönmeli; yönetici girişi, panel erişimi ve CSRF çıkışı çalışmalıdır."""
+    c = app.test_client()
+
+    wrong = c.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "YanlisParola99"},
+    )
+    assert wrong.status_code == 401
+
+    login = c.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert login.status_code == 200
+    payload = login.get_json()
+    assert payload["user"]["role"] == "admin"
+    csrf_token = payload["csrf_token"]
+
+    for path in ADMIN_PAGES:
+        assert c.get(path).status_code == 200
+
+    logout = c.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    assert logout.status_code == 200
+
+    after_logout = c.get("/yonetim")
+    assert after_logout.status_code == 302
+    assert "/giris?next=/yonetim" in after_logout.headers.get("Location", "")
+
+
+def test_frontend_js_security_invariants() -> None:
+    """Frontend JS dosyalarında storage tabanlı oturum saklama veya güvensiz DOM kullanımı olmaz."""
+    js_root = Path(PROJECT_ROOT) / "frontend" / "assets" / "js"
+    js_files = sorted(js_root.rglob("*.js"))
+    assert len(js_files) >= 7
+
+    forbidden_tokens = ("localStorage", "sessionStorage", ".innerHTML", "outerHTML", "eval(")
+    for path in js_files:
+        text = path.read_text(encoding="utf-8")
+        # Yorum satırlarını dışlayarak gerçek kod satırlarını kontrol et
+        code_lines = [
+            line
+            for line in text.splitlines()
+            if not line.lstrip().startswith(("//", "*", "/*"))
+        ]
+        code_only = "\n".join(code_lines)
+        for token in forbidden_tokens:
+            assert token not in code_only, f"Yasaklı kullanım ({token}): {path.name}"

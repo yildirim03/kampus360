@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-03  
-**Aktif Aşama:** Aşama 6.1 — Tasarım Sistemi, Ortak Bileşenler, Sayfa İskeletleri ve Yerel Statik Sunum (**Tamamlandı ve Onaylandı**)  
-**Sonraki Aşama:** Aşama 6.2 — Kayıt, Giriş, Çıkış, Oturum ve Rol Bazlı Navigasyon (**Onay Bekliyor**)
+**Aktif Aşama:** Aşama 6.2 — Kayıt, Giriş, Çıkış, Oturum ve Rol Bazlı Navigasyon (**Tamamlandı ve Onaylandı**)  
+**Sonraki Aşama:** Aşama 6.3 — Öğrenci Haritası, Liste, Detay, 30 m Uyarısı, Bildirim/Destek ve Bildirimlerim (**Onay Bekliyor**)
 
 ---
 
@@ -15,8 +15,8 @@
 | **3** | Coğrafi Veri Temini, QGIS Doğrulaması ve PostGIS Aktarımı | Tamamlandı (`7c2f5e0`) |
 | **4** | PostGIS Mekânsal Analizler, SQL VIEW'lar ve GeoServer Entegrasyonu | Tamamlandı (`03e1506`) |
 | **5** | Backend REST API, Kimlik Doğrulama ve Fotoğraf Yönetimi | Tamamlandı (`31e83ce`) |
-| **6.1** | Tasarım Tokenları, Yerel Varlıklar, Ortak Bileşenler ve Sayfa İskeletleri | Tamamlandı (Onaylandı) |
-| **6.2** | Kayıt, Giriş, Çıkış, Oturum ve Rol Bazlı Navigasyon | Planlandı (Onay bekliyor) |
+| **6.1** | Tasarım Tokenları, Yerel Varlıklar, Ortak Bileşenler ve Sayfa İskeletleri | Tamamlandı (`2788450`) |
+| **6.2** | Kayıt, Giriş, Çıkış, Oturum ve Rol Bazlı Navigasyon | Tamamlandı (Onaylandı) |
 | **6.3** | Öğrenci Haritası, Liste, Detay, 30 m Uyarısı, Bildirim/Destek ve Bildirimlerim | Planlandı |
 | **6.4** | Yönetici Genel Bakış ve Bildirim Yönetimi | Planlandı |
 | **6.5** | Mekânsal Analiz Merkezi ve Bakım Öncelikleri | Planlandı |
@@ -26,21 +26,22 @@
 
 ---
 
-## 2. Tamamlanan İşler (Aşama 6.1)
+## 2. Tamamlanan İşler (Aşama 6.2)
 
-- [x] Onaylı yerel ön yüz statik varlıkları resmî sürümlerinden edinildi (`OpenLayers v10.11.0`, `Inter v4.1 InterVariable.woff2`, `Lucide 1.87.0` 38 seçili SVG ikon -> `sprite.svg`) ve tam lisans metinleriyle `frontend/assets/vendor/LICENSES.md` dosyasına kaydedildi.
-- [x] Kurumsal mavi tasarım sistemi (`tokens.css`–`responsive.css`) ve çekirdek JS modülleri (`constants.js`, `api.js`, `auth.js`, `ui.js`, `nav.js`, `shell.js`) oluşturuldu.
-- [x] 9 sayfa iskeleti ile `forbidden.html` / `not-found.html` oluşturuldu ve kullanıcı geri bildirimi doğrultusunda görsel olarak revize edildi (giriş formsuz harita önizlemeli ana sayfa + 3 adım, iki bölümlü lacivert/beyaz giriş-kayıt ekranları, `352 px` kesintisiz filtreli harita sol paneli).
-- [x] Flask aynı kökenli frontend sunumu ve sunucu tarafı RBAC erişim kontrolü (`backend/app/routes/frontend.py`) ile başlatma/durdurma betikleri (`scripts/start_backend.sh`, `stop_backend.sh`) eklendi.
-- [x] `pytest` (33/33 geçti: 28 backend + 5 frontend yetki/statik testi) ve `ruff` (0 hata) doğrulandı; masaüstü tarayıcı tasarımı ve teknik sonuçlar kullanıcı tarafından onaylandı.
+- [x] Kayıt ekranı (`/kayit` — `frontend/pages/register.html`, `frontend/assets/js/pages/register.js`) `POST /api/auth/register` uç noktasına bağlandı; ad soyad (2–120), e-posta ve backend parola kuralları (8–128 karakter, en az 1 harf ve 1 rakam), parola göster/gizle, alan bazlı Türkçe doğrulama, çift gönderim engeli, yalnız `student` rolü ve kayıt sonrası `/harita` yönlendirmesi uygulandı.
+- [x] Giriş ekranı (`/giris` — `frontend/pages/login.html`, `frontend/assets/js/pages/login.js`) `POST /api/auth/login` uç noktasına bağlandı; `401` ve ağ/sunucu hata mesajları, parola göster/gizle, yükleniyor durumu, `student -> /harita`, `admin -> /yonetim` yönlendirmesi ve open-redirect korumalı sıkı yerel yol doğrulaması (`resolveSafeNextUrl`) eklendi.
+- [x] Merkezi oturum yönetimi (`frontend/assets/js/core/auth.js`, `shell.js`) `/api/auth/me` ile sayfa yenilemede oturumu korur; CSRF anahtarı yalnızca bellekte tutulur (`localStorage`/`sessionStorage` kullanılmaz); korumalı sayfalarda oturum düşmesi halinde `/giris?durum=oturum_bitti&next=...` yönlendirmesi yapılır.
+- [x] Rol bazlı navigasyon (`frontend/assets/js/components/nav.js`, `components.css`, `layout.css`, `responsive.css`) oturumsuz, öğrenci ve yönetici rolleri için ayrı ayrı güncellendi; erişilebilir kullanıcı menüsü, yönetici yan menüsü çıkışı ve CSRF korumalı `POST /api/auth/logout` entegre edildi. Öğrencideki "Sorun Bildir" düğmesi Aşama 6.3'e kadar işlevsel olmadığını açıkça bildirir.
+- [x] `tests/test_frontend_routes.py` Aşama 6.2 uçtan uca akış ve JS güvenlik değişmezleri testleriyle genişletildi; `pytest` (**37/37 PASSED**), `ruff check` (**0 hata**) ve yerel canlı HTTP kontrolleri (`http://127.0.0.1:5000`) doğrulandı.
+- [x] Masaüstü tarayıcı üzerinden manuel doğrulama tamamlandı ve onaylandı: kayıt, giriş, rol bazlı yönlendirme, oturum sürekliliği, öğrenci erişim kısıtlamaları, yönetici navigasyonu ve çıkış işlemleri doğrulandı.
 
 ---
 
 ## 3. Açık Takip Listesi ve Planlanan Geçişler
 
-- [ ] **Responsive Tarayıcı Kontrolleri (Aşama 6.6'ya kadar takip edilecek):** `1366×768` dizüstü masaüstü, tablet (~`900 px`), `390 px` ve `320 px` mobil genişliklerinde gerçek tarayıcı görsel doğrulamaları henüz tamamlanmamıştır.
-- [ ] **Ana Sayfa Harita Önizlemesinin Gerçek Kampüs Verilerine Geçişi (Aşama 6.3):** Ana sayfadaki (`frontend/pages/home.html`) temsili kartografik SVG önizlemesi, Aşama 6.3'te gerçek SAÜ Esentepe Kampüsü verileriyle (yerel GeoServer / OpenLayers veya doğrulanmış kampüs geometrisiyle) değiştirilecektir.
-- [ ] **Aşama 6.2 Başlangıç Onayı:** Kayıt, giriş, çıkış, oturum yenileme, CSRF akışı ve rol bazlı yönlendirme uygulaması için kullanıcı onayı beklenmektedir.
+- [ ] **Responsive, Tarayıcı Konsolu ve Diğer Kontroller (Aşama 6.6'ya kadar takip edilecek):** `1366×768` dizüstü masaüstü, tablet (~`900 px`), `390 px` ve `320 px` mobil genişliklerdeki responsive tarayıcı kontrolleri, tarayıcı geliştirici konsolu (DevTools) kontrolü, klavye erişilebilirlik incelemesi ve ağ/hata senaryosu manuel testleri henüz gerçekleştirilmemiştir.
+- [ ] **Ana Sayfa Harita Önizlemesinin Gerçek Kampüs Verilerine Geçişi (Aşama 6.3):** Ana sayfadaki (`frontend/pages/home.html`) temsili kartografik SVG önizlemesi, Aşama 6.3'te gerçek SAÜ Esentepe Kampüsü verileriyle değiştirilecektir.
+- [ ] **Aşama 6.3 Başlangıç Onayı:** Öğrenci haritası, katmanlar, bildirim oluşturma/destekleme, 30 m benzer sorun uyarısı ve Bildirimlerim ekranı geliştirmesi için kullanıcı onayı beklenmektedir.
 
 ---
 

@@ -207,3 +207,29 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - `docs/UI_UX_TASARIM.md` revizyon kararları ve `1920×1080` ana masaüstü inceleme ölçütüyle güncellendi.
 - Revizyon sonrası 33/33 `pytest`, 0 hata `ruff` ve canlı `http://127.0.0.1:5000` HTTP kontrolleri yeniden doğrulandı; commit/push yapılmadı.
 - **Onay ve Takip Kaydı:** Masaüstü tarayıcı tasarımı ve Aşama 6.1 teknik sonuçları kullanıcı tarafından onaylandı. `README.md` mevcut durum bilgisi güncellendi. Tamamlanmamış responsive tarayıcı kontrolleri (`1366×768`, tablet, `390 px`/`320 px` mobil) ile ana sayfadaki temsili kartografik SVG'nin Aşama 6.3'te gerçek kampüs verileriyle değiştirilmesi `docs/PROJE_DURUMU.md` takip listesine işlendi.
+
+
+---
+
+## 2026-12-03 — Aşama 6.2: Kimlik Doğrulama, Oturum Yönetimi ve Rol Bazlı Navigasyon
+
+### 1. Yapılan Çalışmalar
+- **TK-24 (Kayıt ve Giriş Akışları + Open-Redirect Koruması):**
+  - `frontend/pages/login.html` ve `frontend/pages/register.html` üzerindeki geçici Aşama 6.1/6.2 şablon uyarıları ve `disabled` öznitelikleri kaldırıldı; tanıtım metinlerindeki teknik terimler sade kullanıcı Türkçesine uyarlandı; alan bazlı hata yuvaları (`aria-describedby`, `role="alert"`) eklendi.
+  - `frontend/assets/js/pages/login.js` (`POST /api/auth/login`) ve `frontend/assets/js/pages/register.js` (`POST /api/auth/register`) geliştirildi: backend parola ve alan kurallarıyla uyumlu doğrulama, parola göster/gizle desteği, çift gönderim engeli ve yükleniyor durumu, Türkçe hata/başarı bildirimleri eklendi.
+  - `frontend/assets/js/core/auth.js` içinde `loginUser`, `registerUser`, CSRF korumalı `logoutUser`, `buildLoginRedirectUrl` ve `resolveSafeNextUrl` uygulandı. `next` parametresi yalnızca uygulamanın izinli yerel yol listesiyle (`STUDENT_ALLOWED_NEXT`, `ADMIN_ALLOWED_NEXT`) doğrulanır; `//`, `://`, `\` veya harici adresler reddedilir.
+- **TK-25 (Rol Bazlı Navigasyon, Kullanıcı Menüsü ve Oturum Sürekliliği):**
+  - `frontend/assets/js/components/nav.js` güncellendi: oturumsuz (`Kampüs Haritası`, `Giriş Yap`, `Kayıt Ol`), öğrenci (`Kampüs Haritası`, `Bildirimlerim`, Aşama 6.3 bilgilendirmeli `Sorun Bildir`, kullanıcı menüsü, `Çıkış Yap`) ve yönetici (`Genel Bakış`, `Bildirim Yönetimi`, `Mekânsal Analiz`, `Bakım Öncelikleri`, `Kampüs Haritası`, kullanıcı menüsü, `Çıkış Yap`) görünümleri ayrıştırıldı.
+  - `frontend/assets/js/pages/shell.js` tek seferlik `initShell()` başlatıcısına geçirildi; yönetici yan menüsüne `session` aktarımı, korumalı sayfalarda oturum düşmesi halinde `/giris?durum=oturum_bitti` yönlendirmesi ve ana sayfa (`home.html`) ikincil butonlarının oturuma göre güncellenmesi eklendi.
+  - `frontend/assets/css/components.css`, `layout.css` ve `responsive.css` dosyalarına kullanıcı menüsü açılır penceresi, üst bildirim şeridi, `aria-invalid` form hata vurgusu ve mobil açılır menü kuralları eklendi.
+
+### 2. Güvenlik ve Mimari Doğrulama
+- Mevcut `HttpOnly`/`SameSite=Lax` oturum çerezi, bellek içi `X-CSRF-Token` ve sunucu tarafı RBAC kuralları korunmuştur; `localStorage`/`sessionStorage` ve kontrolsüz `innerHTML` kullanımı sıfırdır (otomatik testle denetlenmektedir).
+- Mevcut backend API sözleşmeleri, SQL VIEW'lar, SLD stilleri ve GeoServer ayarları değiştirilmemiştir; açık riskler (`R-08`, `R-09`, `R-10`) korunmuştur.
+
+### 3. Doğrulama Sonuçları (Aşama 6.2)
+- **`.venv/bin/pytest -v`:** **37/37 PASSED** (önceki 33 test + 4 yeni Aşama 6.2 form, kayıt/giriş/oturum/RBAC/CSRF çıkış ve JS güvenlik değişmezleri testi; tümü izole `kampus360_test` veritabanında çalıştı).
+- **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
+- **Canlı Sunucu HTTP Doğrulaması (`http://127.0.0.1:5000`):** `/`, `/giris`, `/kayit`, `/assets/js/pages/login.js`, `/assets/js/pages/register.js` (`200 OK`), `/bildirimlerim` ve `/yonetim` anonim erişimde `302 -> /giris`, `/api/auth/me` (`{"authenticated":false,"user":null}`).
+- **Kullanıcı Tarayıcı Doğrulaması ve Onay:** Masaüstü tarayıcı üzerinden kayıt, giriş, rol bazlı yönlendirme, oturum sürekliliği, öğrenci erişim kısıtlamaları, yönetici navigasyonu ve çıkış işlemleri manuel olarak doğrulanmış; Aşama 6.2 teknik sonuçları ve mevcut masaüstü tasarımı onaylanmıştır. Yerel veritabanında manuel oluşturulan geliştirme hesapları korunmakta olup kimlik bilgileri dokümantasyona veya Git geçmişine eklenmemiştir.
+- **Açık Bırakılan Kontroller:** Responsive genişlik kontrolleri (`1366×768`, tablet, `390 px`/`320 px` mobil), tarayıcı konsolu (DevTools) kontrolü ve diğer erişilebilirlik/ağ hata kontrolleri henüz gerçekleştirilmediği için `docs/PROJE_DURUMU.md` takip listesinde açık bırakılmıştır. `R-08`, `R-09` ve `R-10` teknik riskleri korunmuştur.

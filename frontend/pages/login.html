@@ -36,7 +36,7 @@
           <ul class="auth-brand-points">
             <li>
               <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map"></use></svg>
-              <span>PostGIS destekli kampüs sınırı ve otomatik bina eşleştirme</span>
+              <span>Kampüs sınırı doğrulaması ve otomatik bina eşleştirme</span>
             </li>
             <li>
               <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-crosshair"></use></svg>
@@ -44,7 +44,7 @@
             </li>
             <li>
               <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-shield"></use></svg>
-              <span>EXIF temizlemeli güvenli fotoğraf yükleme ve şeffaf takip</span>
+              <span>Güvenli fotoğraf yükleme ve adım adım durum takibi</span>
             </li>
           </ul>
         </div>
@@ -61,30 +61,27 @@
             Kampüs360 pilot hesabınızla oturum açın.
           </p>
 
-          <div id="login-alert">
-            <div class="stage-note" role="status">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-              <span>Geçici iskelet görünümü: <code>/api/auth/login</code> bağlantısı Aşama 6.2'de etkinleştirilecektir.</span>
-            </div>
-          </div>
+          <div id="login-alert" aria-live="polite" style="margin-bottom: var(--space-4);"></div>
 
           <form id="login-form" novalidate>
             <div class="form-group">
               <label class="form-label" for="login-email">E-posta <span class="form-required" aria-hidden="true">*</span></label>
-              <input class="form-control" id="login-email" name="email" type="email" autocomplete="email" placeholder="ornek@alanadi.com" required disabled>
+              <input class="form-control" id="login-email" name="email" type="email" autocomplete="email" placeholder="ornek@alanadi.com" aria-describedby="login-email-error" required>
+              <span class="form-error" id="login-email-error" role="alert" hidden></span>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="login-password">Parola <span class="form-required" aria-hidden="true">*</span></label>
               <div class="input-password-wrap">
-                <input class="form-control" id="login-password" name="password" type="password" autocomplete="current-password" required disabled>
+                <input class="form-control" id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error" required>
                 <button type="button" class="input-password-toggle" data-password-toggle="login-password" aria-label="Parolayı göster" aria-pressed="false">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-eye"></use></svg>
                 </button>
               </div>
+              <span class="form-error" id="login-password-error" role="alert" hidden></span>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" disabled>Giriş Yap (Aşama 6.2)</button>
+            <button type="submit" id="login-submit" class="btn btn-primary btn-block">Giriş Yap</button>
           </form>
 
           <p class="text-sm text-muted" style="margin-top: var(--space-5); margin-bottom: 0;">
@@ -96,6 +93,6 @@
 
     <div id="site-footer-mount"></div>
   </div>
-  <script type="module" src="/assets/js/pages/shell.js"></script>
+  <script type="module" src="/assets/js/pages/login.js"></script>
 </body>
 </html>
