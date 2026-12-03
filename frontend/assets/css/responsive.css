@@ -184,6 +184,11 @@
     display: none;
   }
 
+  .map-sidebar {
+    max-height: none;
+    border-right: 0;
+  }
+
   .map-stage {
     min-height: 62vh;
   }

@@ -1,7 +1,8 @@
-"""Aşama 6.1–6.3.1 — Frontend sayfa yolları, kimlik doğrulama, RBAC ve canlı harita testleri."""
+"""Aşama 6.1–6.3.2 — Frontend sayfa yolları, kimlik doğrulama, harita ve sorun bildirme testleri."""
 
 from __future__ import annotations
 
+import io
 import math
 from collections.abc import Generator
 from pathlib import Path
@@ -10,10 +11,12 @@ from urllib.parse import urlencode
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from PIL import Image
 from werkzeug.security import generate_password_hash
 
 from app.config import PROJECT_ROOT
 from app.db import get_db
+from app.uploads import delete_stored_photo
 
 PUBLIC_PAGES = ("/", "/giris", "/kayit", "/harita")
 ADMIN_PAGES = (
@@ -38,6 +41,8 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/map/geoserver-layers.js",
     "/assets/js/map/campus-map.js",
     "/assets/js/map/layer-panel.js",
+    "/assets/js/map/location-picker.js",
+    "/assets/js/map/issue-report.js",
     "/assets/js/pages/shell.js",
     "/assets/js/pages/home.js",
     "/assets/js/pages/map.js",
@@ -458,3 +463,327 @@ def test_stage631_live_geoserver_layers_cql_and_geographic_alignment(
         assert resp.content_type.startswith("image/png")
         assert resp.data[:8] == b"\x89PNG\r\n\x1a\n"
         assert len(resp.data) > 500
+
+
+def test_stage632_report_form_markup_and_metric_circle_invariants(client: FlaskClient) -> None:
+    """Sorun bildirme formu etkin olmalı; 30 m çember jeodezik Polygon.circular ile çizilmelidir."""
+    map_html = client.get("/harita").get_data(as_text=True)
+    for marker in (
+        'id="sidebar-report-btn" class="btn btn-primary btn-sm"',
+        'id="sidebar-report-view"',
+        'id="issue-report-form"',
+        'id="report-category"',
+        'id="report-title"',
+        'id="report-description"',
+        'id="report-photo"',
+        'id="map-pick-banner"',
+        'id="report-discard-confirm"',
+        'id="report-result-box"',
+    ):
+        assert marker in map_html, f"Eksik form öğesi: {marker}"
+
+    js_root = Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "map"
+    picker_js = (js_root / "location-picker.js").read_text(encoding="utf-8")
+    assert "Polygon.circular" in picker_js
+    assert "new ol.geom.Circle" not in picker_js
+
+    report_js = (js_root / "issue-report.js").read_text(encoding="utf-8")
+    assert "AbortController" in report_js
+    assert "/api/issues/nearby" in report_js
+    assert "/api/issues" in report_js
+
+
+def test_stage632_spatial_nearby_boundary_building_similar_and_synthetic_isolation(
+    app: Flask, frontend_users: None
+) -> None:
+    """Kampüs içi/dışı, en yakın bina, 30 m benzer uyarı ve sentetik izolasyonu doğrulanır."""
+    c = app.test_client()
+    login = c.post(
+        "/api/auth/login",
+        json={"email": "fe_student@example.invalid", "password": "StudentPass123"},
+    )
+    assert login.status_code == 200
+    csrf_token = login.get_json()["csrf_token"]
+
+    cfg = c.get("/api/campus/config").get_json()
+    cat_codes = [cat["code"] for cat in cfg["categories"]]
+    assert len(cat_codes) >= 2
+    cat_a, cat_b = cat_codes[0], cat_codes[1]
+
+    # Kampüs içinde gerçek bir bina koordinatı al (kampus360_test)
+    with app.app_context():
+        conn = get_db()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT ST_X(ST_PointOnSurface(geom)) AS lon, ST_Y(ST_PointOnSurface(geom)) AS lat
+                FROM campus_buildings
+                WHERE name IS NOT NULL AND TRIM(name) <> ''
+                ORDER BY id ASC
+                LIMIT 1
+                """
+            )
+            b_pt = cur.fetchone()
+            assert b_pt is not None
+            in_lon, in_lat = float(b_pt["lon"]), float(b_pt["lat"])
+
+            cur.execute("SELECT id FROM campuses WHERE code = 'sau_esentepe'")
+            campus_id = int(cur.fetchone()["id"])
+            cur.execute("SELECT id FROM issue_categories WHERE code = %s", (cat_b,))
+            cat_b_id = int(cur.fetchone()["id"])
+            cur.execute("SELECT id FROM users WHERE email = 'fe_student@example.invalid'")
+            user_id = int(cur.fetchone()["id"])
+
+    created_ids: list[int] = []
+    try:
+        # 1) Kampüs dışı konum: nearby in_campus=False, POST 422
+        out_lon, out_lat = 29.0, 41.0
+        out_nearby = c.get(f"/api/issues/nearby?lon={out_lon}&lat={out_lat}&category_code={cat_a}")
+        assert out_nearby.status_code == 200
+        assert out_nearby.get_json()["in_campus"] is False
+
+        out_post = c.post(
+            "/api/issues",
+            json={
+                "category_code": cat_a,
+                "title": "Kampüs dışı konum testi",
+                "description": "Bu bildirim kampüs sınırları dışında olduğu için reddedilmelidir.",
+                "lon": out_lon,
+                "lat": out_lat,
+            },
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        assert out_post.status_code == 422
+
+        # 2) Kampüs içi konum: in_campus=True ve bina eşleşmesi
+        in_nearby = c.get(f"/api/issues/nearby?lon={in_lon}&lat={in_lat}&category_code={cat_a}")
+        assert in_nearby.status_code == 200
+        in_data = in_nearby.get_json()
+        assert in_data["in_campus"] is True
+        assert in_data["nearest_building"] is not None
+        assert in_data["nearest_building"]["building_id"] > 0
+
+        # 3) Gerçek açık bildirim oluştur -> 30 m içinde aynı kategoride uyarı verir
+        created = c.post(
+            "/api/issues",
+            json={
+                "category_code": cat_a,
+                "title": "Aşama 6.3.2 yakınlık referans bildirimi",
+                "description": "30 metre benzer sorun uyarısı doğrulaması için test kaydı.",
+                "lon": in_lon,
+                "lat": in_lat,
+            },
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        assert created.status_code == 201
+        created_ids.append(int(created.get_json()["issue"]["id"]))
+
+        # ~10 m offset: aynı kategori uyarı vermeli, farklı kategori vermemeli
+        near_lon, near_lat = in_lon + 0.00008, in_lat + 0.00004
+        same_cat = c.get(
+            f"/api/issues/nearby?lon={near_lon}&lat={near_lat}&category_code={cat_a}&radius_m=30"
+        )
+        assert same_cat.status_code == 200
+        same_json = same_cat.get_json()
+        assert same_json["has_similar_warning"] is True
+        assert any(it["issue_id"] == created_ids[0] for it in same_json["nearby_similar_issues"])
+
+        diff_cat = c.get(
+            f"/api/issues/nearby?lon={near_lon}&lat={near_lat}&category_code={cat_b}&radius_m=30"
+        )
+        assert diff_cat.status_code == 200
+        assert diff_cat.get_json()["has_similar_warning"] is False
+
+        # ~110 m uzakta aynı kategori uyarı vermemeli
+        far_lon, far_lat = in_lon + 0.0011, in_lat + 0.0006
+        far_resp = c.get(
+            f"/api/issues/nearby?lon={far_lon}&lat={far_lat}&category_code={cat_a}&radius_m=30"
+        )
+        assert far_resp.status_code == 200
+        assert not any(
+            it["issue_id"] == created_ids[0]
+            for it in far_resp.get_json()["nearby_similar_issues"]
+        )
+
+        # 4) Sentetik test kaydı varsayılan nearby uyarılarına karışmamalı
+        with app.app_context():
+            conn = get_db()
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO issues (
+                        campus_id, user_id, category_id, title, description,
+                        status, is_synthetic, geom
+                    )
+                    VALUES (
+                        %s, %s, %s, 'Sentetik yakınlık testi', 'Sentetik izolasyon kontrolü',
+                        'open', TRUE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                    )
+                    RETURNING id
+                    """,
+                    (campus_id, user_id, cat_b_id, in_lon, in_lat),
+                )
+                created_ids.append(int(cur.fetchone()["id"]))
+                conn.commit()
+
+        synth_check = c.get(
+            f"/api/issues/nearby?lon={in_lon}&lat={in_lat}&category_code={cat_b}&radius_m=30"
+        )
+        assert synth_check.status_code == 200
+        assert synth_check.get_json()["has_similar_warning"] is False
+    finally:
+        if created_ids:
+            with app.app_context():
+                conn = get_db()
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
+                    conn.commit()
+
+
+def test_stage632_create_issue_json_photo_postgis_validation_and_security(
+    app: Flask, frontend_users: None
+) -> None:
+    """Yetki, CSRF, alan/fotoğraf sınırları ve PostGIS koordinat kaydı uçtan uca doğrulanır."""
+    anon = app.test_client()
+    unauth = anon.post(
+        "/api/issues",
+        json={
+            "category_code": "pavement",
+            "title": "Oturumsuz deneme",
+            "description": "Oturum açmadan gönderilen bildirim reddedilmelidir.",
+            "lon": 30.331,
+            "lat": 40.742,
+        },
+    )
+    assert unauth.status_code == 401
+
+    c = app.test_client()
+    login = c.post(
+        "/api/auth/login",
+        json={"email": "fe_student@example.invalid", "password": "StudentPass123"},
+    )
+    assert login.status_code == 200
+    csrf_token = login.get_json()["csrf_token"]
+
+    cfg = c.get("/api/campus/config").get_json()
+    cat_code = cfg["categories"][0]["code"]
+    center_lon, center_lat = cfg["campus"]["center"]
+
+    # CSRF başlığı olmadan reddedilmeli
+    no_csrf = c.post(
+        "/api/issues",
+        json={
+            "category_code": cat_code,
+            "title": "CSRF eksik testi",
+            "description": "CSRF anahtarı olmadan gönderim 403 dönmelidir.",
+            "lon": center_lon,
+            "lat": center_lat,
+        },
+    )
+    assert no_csrf.status_code == 403
+
+    # Eksik / kısa form alanları reddedilmeli
+    for bad_payload in (
+        {"category_code": cat_code, "title": "Kısa", "description": "Yeterli uzunlukta açıklama",
+         "lon": center_lon, "lat": center_lat},
+        {"category_code": cat_code, "title": "Geçerli Başlık", "description": "Kısa",
+         "lon": center_lon, "lat": center_lat},
+        {
+            "category_code": "",
+            "title": "Geçerli Başlık",
+            "description": "Yeterli uzunlukta açıklama",
+            "lon": center_lon,
+            "lat": center_lat,
+        },
+    ):
+        r = c.post("/api/issues", json=bad_payload, headers={"X-CSRF-Token": csrf_token})
+        assert r.status_code == 400
+
+    # Geçersiz dosya türü ve >5 MB dosya reddedilmeli
+    bad_file = c.post(
+        "/api/issues",
+        data={
+            "category_code": cat_code,
+            "title": "Sahte fotoğraf denemesi",
+            "description": "Metin içeriği JPG uzantısıyla gönderilince reddedilmelidir.",
+            "lon": str(center_lon),
+            "lat": str(center_lat),
+            "photo": (io.BytesIO(b"bu bir goruntu degildir"), "sahte.jpg"),
+        },
+        content_type="multipart/form-data",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert bad_file.status_code == 400
+
+    too_big = c.post(
+        "/api/issues",
+        data={
+            "category_code": cat_code,
+            "title": "Büyük dosya denemesi",
+            "description": "5 MB sınırını aşan fotoğraf reddedilmelidir.",
+            "lon": str(center_lon),
+            "lat": str(center_lat),
+            "photo": (io.BytesIO(b"0" * (5 * 1024 * 1024 + 128)), "buyuk.png"),
+        },
+        content_type="multipart/form-data",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert too_big.status_code == 413
+
+    created_ids: list[int] = []
+    stored_files: list[str] = []
+    try:
+        # Gerçek PNG fotoğraf ile multipart/form-data gönderim + PostGIS koordinat doğrulaması
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 64), color=(37, 99, 235)).save(buf, format="PNG")
+        buf.seek(0)
+
+        target_lon = round(float(center_lon), 6)
+        target_lat = round(float(center_lat), 6)
+        ok_resp = c.post(
+            "/api/issues",
+            data={
+                "category_code": cat_code,
+                "title": "Aşama 6.3.2 fotoğraflı test bildirimi",
+                "description": "Multipart fotoğraf yükleme ve PostGIS koordinat kaydı kontrolü.",
+                "lon": str(target_lon),
+                "lat": str(target_lat),
+                "photo": (buf, "kanit.png"),
+            },
+            content_type="multipart/form-data",
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        assert ok_resp.status_code == 201
+        issue = ok_resp.get_json()["issue"]
+        created_ids.append(int(issue["id"]))
+        assert issue["has_photo"] is True
+        assert issue["photo_url"] == f"/api/issues/{issue['id']}/photo"
+        assert c.get(issue["photo_url"]).status_code == 200
+
+        with app.app_context():
+            conn = get_db()
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat, photo_path, is_synthetic
+                    FROM issues
+                    WHERE id = %s
+                    """,
+                    (issue["id"],),
+                )
+                row = cur.fetchone()
+                assert row is not None
+                assert abs(float(row["lon"]) - target_lon) < 1e-6
+                assert abs(float(row["lat"]) - target_lat) < 1e-6
+                assert row["is_synthetic"] is False
+                if row["photo_path"]:
+                    stored_files.append(str(row["photo_path"]))
+    finally:
+        for fname in stored_files:
+            delete_stored_photo(app.config["UPLOAD_DIR"], fname)
+        if created_ids:
+            with app.app_context():
+                conn = get_db()
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
+                    conn.commit()

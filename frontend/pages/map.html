@@ -17,65 +17,168 @@
   <div class="app-shell">
     <div id="student-topbar-mount"></div>
 
-    <div class="mobile-view-switch" role="group" aria-label="Harita ve liste görünümü geçişi">
+    <div class="mobile-view-switch" role="group" aria-label="Harita ve panel görünümü geçişi">
       <button type="button" class="btn btn-primary btn-sm" data-switch-view="map" aria-pressed="true">
         <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map"></use></svg>
         <span>Harita</span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" data-switch-view="list" aria-pressed="false">
+      <button type="button" id="mobile-list-switch-btn" class="btn btn-secondary btn-sm" data-switch-view="list" aria-pressed="false">
         <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-list"></use></svg>
-        <span>Bildirim Listesi</span>
+        <span id="mobile-list-switch-label">Bildirim Listesi</span>
       </button>
     </div>
 
     <main id="main-content" class="map-workspace" data-mobile-view="map">
-      <aside class="map-sidebar" aria-label="Kampüs bildirimleri listesi">
-        <div class="map-sidebar-header">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-2);">
-            <h1 style="font-size: var(--text-md); margin:0;">Kampüs Bildirimleri</h1>
-            <button type="button" id="sidebar-report-btn" class="btn btn-primary btn-sm" title="Sorun bildirme Aşama 6.3.2'de etkinleştirilecektir" disabled>
-              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
-              <span>Sorun Bildir</span>
-            </button>
-          </div>
-          <div class="map-sidebar-filters">
-            <div class="map-filter-field">
-              <label for="map-filter-category">Kategori</label>
-              <select class="form-select" id="map-filter-category" disabled>
-                <option value="">Tümü</option>
-              </select>
+      <aside class="map-sidebar" aria-label="Kampüs bildirimleri ve sorun bildirme paneli">
+        <!-- Varsayılan Liste Görünümü -->
+        <div id="sidebar-list-view" class="sidebar-pane">
+          <div class="map-sidebar-header">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-2);">
+              <h1 style="font-size: var(--text-md); margin:0;">Kampüs Bildirimleri</h1>
+              <button type="button" id="sidebar-report-btn" class="btn btn-primary btn-sm">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
+                <span>Sorun Bildir</span>
+              </button>
             </div>
-            <div class="map-filter-field">
-              <label for="map-filter-status">Durum</label>
-              <select class="form-select" id="map-filter-status" disabled>
-                <option value="">Tümü</option>
-                <option value="open">Yeni</option>
-                <option value="in_review">İnceleniyor</option>
-                <option value="planned">Planlandı</option>
-                <option value="resolved">Çözüldü</option>
-                <option value="rejected">Reddedildi</option>
-              </select>
+            <div class="map-sidebar-filters">
+              <div class="map-filter-field">
+                <label for="map-filter-category">Kategori</label>
+                <select class="form-select" id="map-filter-category" disabled>
+                  <option value="">Tümü</option>
+                </select>
+              </div>
+              <div class="map-filter-field">
+                <label for="map-filter-status">Durum</label>
+                <select class="form-select" id="map-filter-status" disabled>
+                  <option value="">Tümü</option>
+                  <option value="open">Yeni</option>
+                  <option value="in_review">İnceleniyor</option>
+                  <option value="planned">Planlandı</option>
+                  <option value="resolved">Çözüldü</option>
+                  <option value="rejected">Reddedildi</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="map-sidebar-body">
+            <div id="session-created-list" class="session-created-list" hidden></div>
+
+            <div class="stage-note" role="status" style="margin-bottom: var(--space-2);">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+              <span>Harita üzerinden yeni sorun bildirebilirsiniz. Kapsamlı canlı bildirim listesi, filtreleme ve destekleme Aşama 6.3.3'te bağlanacaktır.</span>
+            </div>
+            <div class="empty-state">
+              <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-clipboard-list"></use></svg>
+              <p class="empty-state-title">Bildirim listesi Aşama 6.3.3'te yüklenecek</p>
+              <p class="text-xs" style="margin:0;">
+                Yeni bir kampüs sorunu bildirmek için yukarıdaki <strong>Sorun Bildir</strong> düğmesini kullanabilirsiniz.
+              </p>
             </div>
           </div>
         </div>
 
-        <div class="map-sidebar-body">
-          <div class="stage-note" role="status" style="margin-bottom: var(--space-2);">
-            <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-            <span>Canlı kampüs haritası ve katmanları etkin. Sorun bildirme Aşama 6.3.2'de, canlı liste ve filtreler Aşama 6.3.3'te bağlanacaktır.</span>
+        <!-- Sorun Bildirme Form Paneli (Aşama 6.3.2) -->
+        <div id="sidebar-report-view" class="sidebar-pane" hidden>
+          <div class="map-sidebar-header report-panel-header">
+            <div>
+              <h2 class="report-panel-title">Yeni Sorun Bildir</h2>
+              <p class="report-panel-subtitle">Haritada konum seçip bilgileri doldurun.</p>
+            </div>
+            <button type="button" id="report-close-btn" class="layer-panel-close" aria-label="Sorun bildirme formunu kapat">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-x"></use></svg>
+            </button>
           </div>
-          <div class="empty-state">
-            <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-clipboard-list"></use></svg>
-            <p class="empty-state-title">Bildirim listesi Aşama 6.3.3'te yüklenecek</p>
-            <p class="text-xs" style="margin:0;">
-              Harita üzerinde kampüs sınırını, binaları, araç ve yaya yollarını inceleyebilir; sağ üstteki katman panelinden her katmanı bağımsız olarak yönetebilirsiniz.
-            </p>
+
+          <div class="map-sidebar-body report-panel-body">
+            <div id="report-discard-confirm" class="discard-confirm" role="alertdialog" aria-label="Formdan çıkma onayı" hidden>
+              <p class="discard-confirm-text">Girilen bilgiler ve seçilen konum silinecek. Çıkmak istiyor musunuz?</p>
+              <div class="discard-confirm-actions">
+                <button type="button" id="report-discard-no" class="btn btn-secondary btn-sm">Düzenlemeye Devam Et</button>
+                <button type="button" id="report-discard-yes" class="btn btn-danger btn-sm">Evet, İptal Et</button>
+              </div>
+            </div>
+
+            <div id="report-form-alert" aria-live="polite"></div>
+
+            <form id="issue-report-form" class="report-form" novalidate>
+              <!-- 1. Konum ve Mekânsal Doğrulama -->
+              <section class="report-section" aria-label="Sorun konumu">
+                <div class="report-section-head">
+                  <span class="form-label">1. Konum <span class="form-required" aria-hidden="true">*</span></span>
+                  <button type="button" id="report-pick-map-btn" class="btn btn-secondary btn-sm">Haritadan Konum Seç</button>
+                </div>
+                <div id="report-coord-summary" class="report-coord-chip">Henüz konum seçilmedi</div>
+                <div id="report-spatial-box" class="report-spatial-box"></div>
+                <span class="form-error" id="report-location-error" role="alert" hidden></span>
+              </section>
+
+              <!-- 2. Kategori ve 30 m Benzer Sorun Kontrolü -->
+              <div class="form-group">
+                <label class="form-label" for="report-category">2. Kategori <span class="form-required" aria-hidden="true">*</span></label>
+                <select class="form-select" id="report-category" name="category_code" aria-describedby="report-category-error" required>
+                  <option value="">Kategoriler yükleniyor...</option>
+                </select>
+                <span class="form-error" id="report-category-error" role="alert" hidden></span>
+              </div>
+
+              <div id="report-similar-box" class="report-similar-box" aria-live="polite" hidden></div>
+
+              <!-- 3. Başlık -->
+              <div class="form-group">
+                <div class="form-label-row">
+                  <label class="form-label" for="report-title">3. Başlık <span class="form-required" aria-hidden="true">*</span></label>
+                  <span class="form-help" id="report-title-count">0 / 160</span>
+                </div>
+                <input class="form-control" id="report-title" name="title" type="text" minlength="5" maxlength="160" placeholder="Örn: Kaldırım taşı çökmüş ve su birikiyor" aria-describedby="report-title-error" required>
+                <span class="form-error" id="report-title-error" role="alert" hidden></span>
+              </div>
+
+              <!-- 4. Açıklama -->
+              <div class="form-group">
+                <div class="form-label-row">
+                  <label class="form-label" for="report-description">4. Açıklama <span class="form-required" aria-hidden="true">*</span></label>
+                  <span class="form-help" id="report-desc-count">0 / 2000</span>
+                </div>
+                <textarea class="form-textarea" id="report-description" name="description" minlength="10" maxlength="2000" rows="4" placeholder="Sorunun tam yerini ve etkisini kısaca açıklayınız (en az 10 karakter)." aria-describedby="report-description-error" required></textarea>
+                <span class="form-error" id="report-description-error" role="alert" hidden></span>
+              </div>
+
+              <!-- 5. İsteğe Bağlı Fotoğraf -->
+              <div class="form-group">
+                <label class="form-label" for="report-photo">5. Fotoğraf <span class="form-help">(İsteğe bağlı)</span></label>
+                <input class="form-control report-file-input" id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="report-photo-help report-photo-error">
+                <span class="form-help" id="report-photo-help">JPEG, PNG veya WEBP · En fazla 5 MB. EXIF/konum bilgileri sunucuda otomatik temizlenir.</span>
+                <span class="form-error" id="report-photo-error" role="alert" hidden></span>
+
+                <div id="report-photo-preview-wrap" class="photo-preview-wrap" hidden>
+                  <img id="report-photo-preview-img" class="photo-preview-img" alt="">
+                  <div class="photo-preview-footer">
+                    <span id="report-photo-meta" class="photo-preview-meta"></span>
+                    <button type="button" id="report-photo-remove-btn" class="btn btn-secondary btn-sm">Fotoğrafı Kaldır</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="report-form-actions">
+                <button type="submit" id="report-submit-btn" class="btn btn-primary btn-block" disabled>Bildirimi Gönder</button>
+                <button type="button" id="report-cancel-btn" class="btn btn-secondary btn-block">İptal</button>
+              </div>
+            </form>
+
+            <div id="report-result-box" hidden></div>
           </div>
         </div>
       </aside>
 
       <section class="map-stage" aria-label="SAÜ Esentepe Kampüsü interaktif haritası">
         <div class="map-status-stack" aria-live="polite">
+          <div id="map-pick-banner" class="map-status-pill map-status-pill--pick" role="status" hidden>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map-pin"></use></svg>
+            <span id="map-pick-banner-text">Sorun konumunu seçmek için harita üzerinde bir noktaya tıklayın.</span>
+            <button type="button" id="map-pick-banner-done" class="map-status-action" hidden>Forma Dön</button>
+            <button type="button" id="map-pick-banner-cancel" class="map-status-action">İptal</button>
+          </div>
           <div id="map-loading-pill" class="map-status-pill" role="status">
             <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
             <span>Kampüs harita katmanları yükleniyor...</span>

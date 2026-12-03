@@ -230,18 +230,21 @@ export function mountStudentTopbar(mountEl, session) {
   const actions = el("div", { className: "topbar-actions" });
   if (isAuth) {
     if (!isAdmin) {
-      // Aşama 6.3'e kadar işlevsel olmayan Sorun Bildir eylemi dürüst biçimde belirtilir
       const reportBtn = el(
         "button",
         {
           type: "button",
+          id: "nav-report-btn",
           className: "btn btn-primary btn-sm",
-          title: "Sorun bildirme özelliği Aşama 6.3'te harita entegrasyonuyla etkinleştirilecektir.",
-          onClick: () =>
-            showTopNotice(
-              "Sorun bildirme özelliği harita konum seçimiyle birlikte bir sonraki aşamada (Aşama 6.3) etkinleştirilecektir.",
-              "info"
-            ),
+          onClick: () => {
+            header.classList.remove("is-menu-open");
+            menuBtn.setAttribute("aria-expanded", "false");
+            if (isCurrentPath(ROUTES.map)) {
+              window.dispatchEvent(new CustomEvent("kampus360:open-report"));
+            } else {
+              window.location.assign(`${ROUTES.map}?bildir=1`);
+            }
+          },
         },
         [createIcon("plus", "icon icon-sm"), el("span", { text: "Sorun Bildir" })]
       );

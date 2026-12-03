@@ -260,3 +260,30 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - Katman paneli etkileşimi (`pedestrianRoads` bağımsız gizleme/gösterme, `vehicleRoads` etkilenmeden açık), mobil Harita/Liste geçişi ve `*openstreetmap.org*` engelli çevrimdışı senaryoda uyarı şeridi + 4 yerel WMS katmanının kesintisiz çalışması doğrulandı.
 - **Kullanıcı Tarayıcı Doğrulaması ve Onay (14 Manuel Kontrol):** Ana sayfada gerçek kampüs haritasının görüntülenmesi, Tam Haritayı Aç bağlantısı, kampüsün ilk açılışta haritaya tamamen sığması, yakınlaştırma/uzaklaştırma, harita sürükleme, kampüse yeniden odaklanma, katman paneli aç/kapa, kampüs sınırı / bina / araç yolları / yaya yolları bağımsız yönetimi, OSM altlığı kapatıldığında yerel katmanların korunması, yakınlaştırıldığında mevcut bina isimlerinin görünmesi ve dinamik ölçek çubuğu kullanıcı tarafından manuel olarak doğrulandı ve Aşama 6.3.1 onaylandı.
 - **SLD ve Açık Kontroller Kaydı:** Mevcut SLD stilleri şimdilik korunmuştur (`R-10`); sorun bildirimleri katmanı eklendikten sonra harita okunabilirliği ve renk yoğunluğu tekrar değerlendirilecektir. Ekran bazlı tamamlanan ve henüz yapılmayan responsive/erişilebilirlik kontrolleri (`320 px` dar mobil, `/giris`/`/kayit`/`/bildirimlerim`/`/yonetim*` responsive ve konsol kontrolleri) `docs/PROJE_DURUMU.md` tablosunda açık bırakılmış, `R-08`, `R-09` ve `R-10` riskleri korunmuştur.
+
+
+---
+
+## 2026-12-03 — Aşama 6.3.2: Sorun Bildirme, Konum Seçimi ve Mekânsal Doğrulama
+
+### 1. Teknik Kararlar ve Yapılan Çalışmalar
+- **TK-29 (Harita Konum Seçimi ve Metrik Jeodezik 30 m Tampon):**
+  - `frontend/assets/js/map/location-picker.js` oluşturuldu. Harita tıklamasından alınan `EPSG:3857` koordinatı `ol.proj.toLonLat` ile `EPSG:4326` `(lon, lat)` değerine dönüştürülür.
+  - Web Mercator projeksiyonundaki enlem bozulmasından kaçınmak için 30 m görsel tampon halkası doğrudan Mercator birimiyle değil, küresel jeodezik `ol.geom.Polygon.circular([lon, lat], 30, 64)` ile üretilip `EPSG:3857`'ye dönüştürüldü. Kesin mesafe doğrulaması daima PostGIS `/api/issues/nearby` sonucuna dayanır.
+  - Kampüs içi geçerli nokta (`#142B49` + beyaz halo + 30 m kesikli mavi halka), kampüs dışı geçersiz nokta (`#B91C1C` kırmızı işaretçi, tampontsuz) ve oluşturulan bildirim işaretçisi mevcut bina/yol sembolojisinden net biçimde ayrıştırıldı.
+- **TK-30 (Yarış Koşulu Korumalı Mekânsal Doğrulama ve Sentetik Veri İncelemesi):**
+  - `backend/app/routes/issues.py` ve `db/migrations/003_spatial_analysis_views.sql` (`fn_find_nearby_similar_issues`) incelendi: hem `GET /api/issues/nearby` (`WHERE (%s OR n.is_synthetic = FALSE)`, varsayılan `include_synthetic=False`) hem `POST /api/issues` (`WHERE n.is_synthetic = FALSE`) sentetik test kayıtlarını gerçek benzer bildirim uyarılarından dışlıyor; tutarsızlık bulunmadı ve otomatik testle doğrulandı.
+  - `frontend/assets/js/map/issue-report.js` içinde her konum/kategori değişikliğinde önceki `/api/issues/nearby` isteğini iptal eden `AbortController` + monoton `nearbySeq` sıra kontrolü uygulandı; doğrulama tamamlanmadan veya konum kampüs dışındayken gönderim engellenir.
+- **TK-31 (Form Paneli, Fotoğraf Önizleme ve Veri Kaybı Koruması):**
+  - `frontend/assets/js/components/nav.js` ve `frontend/pages/map.html` üzerindeki "Sorun Bildir" butonları tek akışa bağlandı; oturumsuz kullanıcılar `/giris?next=%2Fharita` adresine yönlendirilir.
+  - Mevcut sol panel (`352 px` masaüstü / `320 px` tablet) haritadan ayrılmadan form paneline dönüşür; mobilde önce harita konum seçimi açılır, nokta seçilince forma geçilir. Kategoriler `/api/campus/config`'den dinamik gelir; JPEG/PNG/WEBP ≤ 5 MB fotoğraf önizleme/kaldırma, çift gönderim engeli, `401/403/413/422/400`/ağ hata yönetimi, satır-içi iptal onayı + `beforeunload` veri kaybı koruması ve başarılı kayıt sonucu özeti eklendi.
+
+### 2. Doğrulama Sonuçları (Aşama 6.3.2)
+- **`.venv/bin/pytest -v` (izole `kampus360_test` DB):** **42/42 PASSED** (önceki 39 test + 3 yeni Aşama 6.3.2 testi: form/jeodezik `Polygon.circular`/`AbortController` değişmezleri; kampüs içi/dışı, en yakın bina, 30 m aynı kategori / farklı kategori / >30 m dışı / sentetik kayıt izolasyonu; oturumsuz `401`, CSRF'siz `403`, eksik alan `400`, sahte fotoğraf `400`, >5 MB `413`, fotoğraflı `multipart/form-data` kayıt `201` ve PostGIS `ST_X`/`ST_Y` koordinat doğrulaması).
+- **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
+- **Headless Chrome CDP Tarayıcı Doğrulaması (`http://127.0.0.1:5000`, yerel geliştirme DB'sine yazmadan):**
+  - Oturumsuz `Sorun Bildir` -> `/giris?next=%2Fharita` yönlendirmesi doğrulandı.
+  - Kampüs içi tıklama (`40.742134, 30.331007`), jeodezik `buffer_30m` + `selected_point` çizimi, `En yakın bina: Sakarya Üniversitesi M2 Binası (13 m)` gösterimi, kategori değişiminde `/api/issues/nearby` yenilenmesi, kampüs dışı tıklamada gönderim engeli, iptal onay kutusu ve 0 konsol/JS hatası doğrulandı.
+  - `1920×1080`, `1366×768`, `900×1024` ve `390×844` (mobil `map -> list` geçişi) ekranlarında yatay taşma yok (`overflowX: false`).
+- **Kullanıcı Tarayıcı Doğrulaması ve Onay:** Fotoğraflı ve fotoğrafsız bildirim oluşturma, kampüs sınırı doğrulaması, otomatik bina eşleştirme, fotoğraf önizleme, kayıt sonrası işaretçi gösterimi ve 30 m benzer bildirim uyarısı kullanıcı tarafından manuel olarak doğrulanmış ve Aşama 6.3.2 onaylanmıştır.
+- **Kapsam Notu ve Veri Hijyeni Takibi:** Sayfa yenilendiğinde daha önce oluşturulan bildirimlerin haritada kalıcı olarak yeniden yüklenmesi ve `Bildirimlerim` ekranının bağlanması Aşama 6.3.3 kapsamına alınmıştır. Manuel oluşturulan geliştirme test bildirimleri ve fotoğrafları sonraki aşamalarda doğrulama için şimdilik korunmakta olup (`uploads/issues/` Git dışındadır), ileride gerçek analiz sonuçlarını etkilememesi için kontrollü temizleme veya sentetik ayrıştırma gereksinimi `docs/PROJE_DURUMU.md` takip listesine işlenmiştir. Henüz yapılmayan manuel kontroller ile `R-08`, `R-09` ve `R-10` riskleri açık tutulmuştur.
