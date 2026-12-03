@@ -289,7 +289,7 @@ Sentetik veri ayrımı tüm analizlerde korunur. GeoServer katmanlarında sentet
 
 ## 5. Kartografik tasarım
 
-Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlanır. Harita altlığı sade; tematik katmanlar okunaklı olmalıdır. R-10 harita sembolojisi revizyonu kapsamında yardımcı kampüs referans katmanları (kampüs sınırı, binalar, araç ve yaya yolları) kullanıcı onayıyla aşağıdaki dengeli kartografik palete geçirilmiş ve GeoServer SLD stilleriyle eşleştirilmiştir. `issues_public.sld` durum renk uyumu Aşama 6.4 kapsamında, `issue_buffers_30m.sld` tampon bölge renk uyumu ise Aşama 6.5 kapsamında ayrıca değerlendirilecektir.
+Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlanır. Harita altlığı sade; tematik katmanlar okunaklı olmalıdır. R-10 harita sembolojisi revizyonu kapsamında yardımcı kampüs referans katmanları (kampüs sınırı, binalar, araç ve yaya yolları) kullanıcı onayıyla dengeli kartografik palete geçirilmiş, Aşama 6.4 kapsamında `issues_public.sld` beş durum rengi §2.3 ile eşleştirilip GeoServer'a yayımlanmıştır. `issue_buffers_30m.sld` tampon bölge renk uyumu ise Aşama 6.5 kapsamında ayrıca değerlendirilecektir.
 
 | Katman | Onaylı / Önerilen renk ve biçim |
 | --- | --- |
@@ -440,7 +440,7 @@ Gereksiz sayfa çoğaltma ve büyük tek JavaScript dosyasından kaçınılır. 
 | 6.3.1 | Canlı kampüs haritası, GeoServer WMS/WFS katmanları, katman paneli ve ana sayfa gerçek önizlemesi | Canlı harita, coğrafi örtüşme ve çevrimdışı dayanıklılık onayı (tamamlandı) |
 | 6.3.2 | Sorun bildirme, haritada konum seçimi, kampüs kontrolü ve 30 m benzer sorun uyarısı | Gerçek API ile konum/kategori doğrulama ve bildirim oluşturma (tamamlandı) |
 | 6.3.3 | Canlı bildirim listesi, filtreleme, detay, destekleme ve Bildirimlerim ekranı | Liste-harita senkronizasyonu, destekleme ve tarihçe (tamamlandı) |
-| 6.4 | Yönetici genel bakış ve bildirim yönetimi | Filtre/harita senkronizasyonu, güncelleme ve tarihçe |
+| 6.4 | Yönetici genel bakış, bildirim yönetimi, R-09 sayfalama ve `issues_public.sld` uyumu | Filtre/harita senkronizasyonu, durum güncelleme, tarihçe ve R-08 şeffaflığı (tamamlandı ve onaylandı; mevcut UI/UX tasarımı korunur) |
 | 6.5 | Mekânsal analiz merkezi ve bakım öncelikleri | 6 analiz ailesi, lejant, metrik hesap ve veri kapsamı doğrulaması |
 | 6.6 | Responsive, erişilebilirlik, hata durumları ve entegrasyon kontrolleri | Masaüstü/mobil, regresyon ve görsel onay |
 

@@ -39,7 +39,7 @@ Tüm uç noktalar `/api/` öneki altındadır ve UTF-8 Türkçe JSON döndürür
 
 | Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
 | :--- | :--- | :---: | :---: | :--- |
-| `GET` | `/api/issues` | Herkese açık | Hayır | Bildirim listesi (`status`, `category_code`, `building_id`, `include_synthetic`, `limit`, `offset`) |
+| `GET` | `/api/issues` | Herkese açık | Hayır | Bildirim listesi (`status`, `category_code`, `building_id`, `include_synthetic`, `limit` 1–200, `offset` ≥ 0); deterministik sıralama (`created_at DESC, id DESC`), dönen `count` ve filtrelenmiş toplam `total_count` |
 | `GET` | `/api/issues/mine` | Girişli | Hayır | Yalnızca oturum açmış kullanıcının kendi oluşturduğu bildirimler |
 | `GET` | `/api/issues/nearby` | Herkese açık | Hayır | `lon`, `lat`, `category_code`, `radius_m` (5–200, varsayılan 30) ile kampüs içi kontrolü (`fn_is_point_in_campus`), en yakın bina (`fn_find_nearest_building`) ve benzer açık bildirim uyarısı (`fn_find_nearby_similar_issues`) |
 | `POST` | `/api/issues` | Girişli | **Evet** | Yeni bildirim oluşturur (`application/json` veya `multipart/form-data` + opsiyonel `photo`). Kampüs dışı konum `422` ile reddedilir; otomatik bina eşleşmesi ve 30 m benzer bildirim bilgisi döner (`201`) |
@@ -62,7 +62,7 @@ Tüm `/api/admin/*` uç noktaları **`admin` rolü** gerektirir (anonim -> `401`
 
 | Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
 | :--- | :--- | :---: | :---: | :--- |
-| `GET` | `/api/admin/issues` | Yönetici | Hayır | Çoklu filtreli (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`) bildirim listesi |
+| `GET` | `/api/admin/issues` | Yönetici | Hayır | Çoklu filtreli (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`), sayfalı (`limit` 1–250, `offset` ≥ 0) ve sıralamalı (`sort`: `priority` [varsayılan], `newest`, `oldest` + `id` tie-breaker) bildirim listesi; dönen `count` ve filtrelenmiş toplam `total_count` (`date_from > date_to` -> `400`) |
 | `PATCH` | `/api/admin/issues/<id>/status` | Yönetici | **Evet** | Bildirim durumunu (`open`, `in_review`, `planned`, `resolved`, `rejected`) günceller ve `issue_status_history` kaydı ekler (`200`) |
 | `GET` | `/api/admin/stats` | Yönetici | Hayır | Durum, kategori ve bina bazında özet istatistikler (varsayılan `include_synthetic=false`) |
 | `GET` | `/api/admin/priority` | Yönetici | Hayır | Mevcut `vw_issue_priority` VIEW üzerinden açıklanabilir bakım önceliği sıralaması (resmî üniversite değerlendirmesi değildir) |

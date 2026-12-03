@@ -10,7 +10,7 @@
       <FeatureTypeStyle>
         <Rule>
           <Name>status_open</Name>
-          <Title>Açık</Title>
+          <Title>Yeni</Title>
           <ogc:Filter>
             <ogc:PropertyIsEqualTo>
               <ogc:PropertyName>status</ogc:PropertyName>
@@ -21,10 +21,10 @@
             <Graphic>
               <Mark>
                 <WellKnownName>circle</WellKnownName>
-                <Fill><CssParameter name="fill">#DC2626</CssParameter></Fill>
-                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.5</CssParameter></Stroke>
+                <Fill><CssParameter name="fill">#2563EB</CssParameter></Fill>
+                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.8</CssParameter></Stroke>
               </Mark>
-              <Size>11</Size>
+              <Size>12</Size>
             </Graphic>
           </PointSymbolizer>
         </Rule>
@@ -42,9 +42,9 @@
               <Mark>
                 <WellKnownName>circle</WellKnownName>
                 <Fill><CssParameter name="fill">#F59E0B</CssParameter></Fill>
-                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.5</CssParameter></Stroke>
+                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.8</CssParameter></Stroke>
               </Mark>
-              <Size>11</Size>
+              <Size>12</Size>
             </Graphic>
           </PointSymbolizer>
         </Rule>
@@ -61,10 +61,10 @@
             <Graphic>
               <Mark>
                 <WellKnownName>circle</WellKnownName>
-                <Fill><CssParameter name="fill">#2563EB</CssParameter></Fill>
-                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.5</CssParameter></Stroke>
+                <Fill><CssParameter name="fill">#8B5CF6</CssParameter></Fill>
+                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.8</CssParameter></Stroke>
               </Mark>
-              <Size>11</Size>
+              <Size>12</Size>
             </Graphic>
           </PointSymbolizer>
         </Rule>
@@ -81,16 +81,36 @@
             <Graphic>
               <Mark>
                 <WellKnownName>circle</WellKnownName>
-                <Fill><CssParameter name="fill">#16A34A</CssParameter></Fill>
-                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.5</CssParameter></Stroke>
+                <Fill><CssParameter name="fill">#10B981</CssParameter></Fill>
+                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.8</CssParameter></Stroke>
               </Mark>
-              <Size>10</Size>
+              <Size>11</Size>
+            </Graphic>
+          </PointSymbolizer>
+        </Rule>
+        <Rule>
+          <Name>status_rejected</Name>
+          <Title>Reddedildi</Title>
+          <ogc:Filter>
+            <ogc:PropertyIsEqualTo>
+              <ogc:PropertyName>status</ogc:PropertyName>
+              <ogc:Literal>rejected</ogc:Literal>
+            </ogc:PropertyIsEqualTo>
+          </ogc:Filter>
+          <PointSymbolizer>
+            <Graphic>
+              <Mark>
+                <WellKnownName>circle</WellKnownName>
+                <Fill><CssParameter name="fill">#EF4444</CssParameter></Fill>
+                <Stroke><CssParameter name="stroke">#FFFFFF</CssParameter><CssParameter name="stroke-width">1.8</CssParameter></Stroke>
+              </Mark>
+              <Size>11</Size>
             </Graphic>
           </PointSymbolizer>
         </Rule>
         <Rule>
           <Name>status_other</Name>
-          <Title>Diğer / Reddedildi</Title>
+          <Title>Diğer</Title>
           <ElseFilter/>
           <PointSymbolizer>
             <Graphic>

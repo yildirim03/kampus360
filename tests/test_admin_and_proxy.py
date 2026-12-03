@@ -336,3 +336,171 @@ def test_geoserver_proxy_whitelist_cql_readonly_and_live(app: Flask, monkeypatch
     )
     assert down_res.status_code == 502
     assert "error" in down_res.get_json()
+
+
+def test_stage64_r09_pagination_total_count_sorting_and_status_propagation(
+    app: Flask, admin_and_mixed_issues: dict[str, object]
+) -> None:
+    """R-09 total_count/sayfalama, yönetici sıralama/filtre ve öğrenciye durum yansıması."""
+    del admin_and_mixed_issues
+    student_client = app.test_client()
+    s_login = student_client.post(
+        "/api/auth/login",
+        json={"email": "adm_test_student@example.invalid", "password": "StudentPass123"},
+    )
+    assert s_login.status_code == 200
+    student_csrf = s_login.get_json()["csrf_token"]
+
+    admin_client = app.test_client()
+    a_login = admin_client.post(
+        "/api/auth/login",
+        json={"email": "adm_test_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert a_login.status_code == 200
+    admin_csrf = a_login.get_json()["csrf_token"]
+
+    anon_client = app.test_client()
+
+    cfg = student_client.get("/api/campus/config").get_json()
+    center_lon, center_lat = cfg["campus"]["center"]
+    cat_a = cfg["categories"][0]["code"]
+    cat_b = cfg["categories"][1]["code"]
+
+    created_ids: list[int] = []
+    try:
+        # 3 gerçek bildirim oluştur
+        for idx in range(3):
+            res = student_client.post(
+                "/api/issues",
+                json={
+                    "category_code": cat_a if idx < 2 else cat_b,
+                    "title": f"R09 test bildirimi #{idx + 1}",
+                    "description": f"Sayfalama ve toplam sayı doğrulama kaydı #{idx + 1}.",
+                    "lon": center_lon + idx * 0.00012,
+                    "lat": center_lat + idx * 0.00005,
+                },
+                headers={"X-CSRF-Token": student_csrf},
+            )
+            assert res.status_code == 201
+            created_ids.append(int(res.get_json()["issue"]["id"]))
+
+        # 1) /api/issues R-09 total_count ve sayfalama tutarlılığı
+        p1 = student_client.get("/api/issues?limit=2&offset=0")
+        assert p1.status_code == 200
+        d1 = p1.get_json()
+        assert d1["count"] == 2
+        assert d1["total_count"] >= 3
+
+        p_empty = student_client.get(f"/api/issues?limit=2&offset={d1['total_count'] + 50}")
+        assert p_empty.status_code == 200
+        d_empty = p_empty.get_json()
+        assert d_empty["count"] == 0
+        assert d_empty["total_count"] == d1["total_count"]
+
+        p_cat = student_client.get(f"/api/issues?category_code={cat_b}&limit=1&offset=0")
+        assert p_cat.status_code == 200
+        assert p_cat.get_json()["total_count"] >= 1
+        assert p_cat.get_json()["count"] == 1
+
+        # 2) /api/admin/issues doğrulamaları, deterministik sort ve sayfalama
+        assert admin_client.get("/api/admin/issues?limit=0").status_code == 400
+        assert admin_client.get("/api/admin/issues?limit=251").status_code == 400
+        assert admin_client.get("/api/admin/issues?offset=-1").status_code == 400
+        assert admin_client.get("/api/admin/issues?sort=invalid").status_code == 400
+        assert (
+            admin_client.get(
+                "/api/admin/issues?date_from=2026-06-10&date_to=2026-06-01"
+            ).status_code
+            == 400
+        )
+
+        adm_new = admin_client.get("/api/admin/issues?sort=newest&limit=2&offset=0")
+        assert adm_new.status_code == 200
+        dn = adm_new.get_json()
+        assert dn["count"] == 2
+        assert dn["total_count"] == d1["total_count"]
+        assert dn["sort"] == "newest"
+        assert dn["issues"][0]["id"] > dn["issues"][1]["id"]
+
+        adm_old = admin_client.get("/api/admin/issues?sort=oldest&limit=2&offset=0")
+        assert adm_old.status_code == 200
+        do = adm_old.get_json()
+        assert do["issues"][0]["id"] < do["issues"][1]["id"]
+
+        # 3) Sentetik kayıt aç/kapa tutarlılığı (istatistik + liste + öğrenci izolasyonu)
+        stats_real = admin_client.get("/api/admin/stats?include_synthetic=false").get_json()
+        stats_all = admin_client.get("/api/admin/stats?include_synthetic=true").get_json()
+        list_real = admin_client.get("/api/admin/issues?include_synthetic=false&limit=1").get_json()
+        list_all = admin_client.get("/api/admin/issues?include_synthetic=true&limit=1").get_json()
+        assert stats_real["summary"]["total"] == list_real["total_count"]
+        assert stats_all["summary"]["total"] == list_all["total_count"]
+        assert stats_all["summary"]["total"] >= stats_real["summary"]["total"]
+        # Öğrenci varsayılanı yalnız gerçek kayıtları görür
+        stu_default = student_client.get("/api/issues?limit=1").get_json()
+        assert stu_default["includes_synthetic"] is False
+        assert stu_default["total_count"] == list_real["total_count"]
+
+        # 4) Durum güncelleme RBAC + 1000 karakter sınırı + öğrenciye yansıma
+        target_id = created_ids[-1]
+        assert (
+            anon_client.patch(
+                f"/api/admin/issues/{target_id}/status",
+                json={"status": "in_review", "note": "Anonim deneme"},
+            ).status_code
+            == 401
+        )
+        assert (
+            student_client.patch(
+                f"/api/admin/issues/{target_id}/status",
+                json={"status": "in_review", "note": "Öğrenci denemesi"},
+                headers={"X-CSRF-Token": student_csrf},
+            ).status_code
+            == 403
+        )
+        assert (
+            admin_client.patch(
+                f"/api/admin/issues/{target_id}/status",
+                json={"status": "in_review", "note": "CSRF eksik"},
+            ).status_code
+            == 403
+        )
+        assert (
+            admin_client.patch(
+                f"/api/admin/issues/{target_id}/status",
+                json={"status": "in_review", "note": "x" * 1001},
+                headers={"X-CSRF-Token": admin_csrf},
+            ).status_code
+            == 400
+        )
+
+        exact_note = "Yönetici saha incelemesi planlandı. " + ("A" * 900)
+        ok_patch = admin_client.patch(
+            f"/api/admin/issues/{target_id}/status",
+            json={"status": "planned", "note": exact_note},
+            headers={"X-CSRF-Token": admin_csrf},
+        )
+        assert ok_patch.status_code == 200
+        assert ok_patch.get_json()["new_status"] == "planned"
+
+        # Öğrenci detay görünümünde yeni durum ve anonimleştirilmiş yönetici notu görünmeli
+        stu_detail = student_client.get(f"/api/issues/{target_id}")
+        assert stu_detail.status_code == 200
+        issue_json = stu_detail.get_json()["issue"]
+        assert issue_json["status"] == "planned"
+        last_step = issue_json["status_history"][-1]
+        assert last_step["new_status"] == "planned"
+        assert last_step["note"] == exact_note
+        assert last_step["changed_by_role"] == "admin"
+        assert "email" not in last_step
+        assert "changed_by_name" not in last_step
+
+        # /api/admin/stats planlandı sayacı artmış olmalı
+        stats_after = admin_client.get("/api/admin/stats?include_synthetic=false").get_json()
+        assert stats_after["summary"]["planned_count"] >= 1
+    finally:
+        if created_ids:
+            with app.app_context():
+                conn = get_db()
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
+                    conn.commit()

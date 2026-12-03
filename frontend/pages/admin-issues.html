@@ -4,12 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bildirim Yönetimi — Kampüs360</title>
-  <link rel="stylesheet" href="/assets/vendor/ol/ol.css">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/components.css">
   <link rel="stylesheet" href="/assets/css/layout.css">
-  <link rel="stylesheet" href="/assets/css/map.css">
   <link rel="stylesheet" href="/assets/css/responsive.css">
 </head>
 <body>
@@ -27,16 +25,32 @@
           <h1 class="admin-topbar-title">Bildirim Yönetimi</h1>
         </div>
         <div class="admin-topbar-right">
-          <span class="scope-pill">Sentetik test verisi: Kapalı</span>
+          <button
+            type="button"
+            id="admin-synthetic-toggle"
+            class="scope-pill scope-toggle"
+            aria-pressed="false"
+            title="Sentetik test kayıtlarını listeye dahil et veya gizle"
+          >
+            <span class="scope-toggle-dot" aria-hidden="true"></span>
+            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+          </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
       <main id="main-content" class="admin-content">
-        <div class="filter-bar" aria-label="Bildirim filtreleri">
+        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-4);">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+          <span>
+            Sentetik test kayıtları bu listeye dahil edildi. Test kayıtları "Test Verisi" rozetiyle işaretlenir; öğrenci haritasının varsayılan kapsamı değişmez.
+          </span>
+        </div>
+
+        <form id="admin-issues-filters" class="filter-bar" aria-label="Bildirim filtreleri" novalidate>
           <div class="form-group">
             <label class="form-label" for="adm-f-status">Durum</label>
-            <select class="form-select" id="adm-f-status" disabled>
+            <select class="form-select" id="adm-f-status" name="status">
               <option value="">Tümü</option>
               <option value="open">Yeni</option>
               <option value="in_review">İnceleniyor</option>
@@ -47,54 +61,86 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="adm-f-category">Kategori</label>
-            <select class="form-select" id="adm-f-category" disabled>
+            <select class="form-select" id="adm-f-category" name="category_code">
               <option value="">Tüm kategoriler</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="adm-f-building">Bina</label>
-            <select class="form-select" id="adm-f-building" disabled>
+            <select class="form-select" id="adm-f-building" name="building_id">
               <option value="">Tüm binalar</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="adm-f-from">Başlangıç</label>
-            <input class="form-control" id="adm-f-from" type="date" disabled>
+            <input class="form-control" id="adm-f-from" name="date_from" type="date">
           </div>
           <div class="form-group">
             <label class="form-label" for="adm-f-to">Bitiş</label>
-            <input class="form-control" id="adm-f-to" type="date" disabled>
+            <input class="form-control" id="adm-f-to" name="date_to" type="date">
           </div>
-          <button type="button" class="btn btn-secondary" disabled>Filtreleri Temizle</button>
+          <div class="form-group">
+            <label class="form-label" for="adm-f-sort">Sıralama</label>
+            <select class="form-select" id="adm-f-sort" name="sort">
+              <option value="newest">En Yeni</option>
+              <option value="oldest">En Eski</option>
+            </select>
+          </div>
+          <button type="button" id="adm-f-reset" class="btn btn-secondary">Filtreleri Temizle</button>
+        </form>
+
+        <div id="admin-issues-alert" aria-live="polite" style="margin-bottom: var(--space-3);"></div>
+
+        <div class="admin-list-toolbar">
+          <p id="admin-issues-scope" class="text-sm text-muted" style="margin: 0;" aria-live="polite">
+            Bildirimler yükleniyor...
+          </p>
+          <div id="admin-issues-pagination" class="admin-pagination" hidden>
+            <button type="button" id="admin-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+            <span id="admin-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
+            <button type="button" id="admin-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+          </div>
         </div>
 
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Bildirim</th>
-                <th>Kategori</th>
-                <th>Durum</th>
-                <th>Bina</th>
-                <th>Destek</th>
-                <th>Tarih</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colspan="6" class="text-muted">
-                  Aşama 6.4'te <code>/api/admin/issues</code> ve durum güncelleme paneli (<code>PATCH /api/admin/issues/&lt;id&gt;/status</code>) bağlanacaktır.
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="my-issues-layout">
+          <div class="my-issues-main">
+            <div id="admin-issues-state" class="list-state-box" role="status">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
+              <span>Kayıtlı bildirimler yükleniyor...</span>
+            </div>
+
+            <div id="admin-issues-table-wrap" class="table-wrap admin-issues-table-wrap" hidden>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Bildirim</th>
+                    <th>Kategori</th>
+                    <th>Durum</th>
+                    <th>Bina / Konum</th>
+                    <th>Destek</th>
+                    <th>Tarih</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-issues-tbody"></tbody>
+              </table>
+            </div>
+
+            <div id="admin-issues-cards" class="admin-mobile-cards" hidden></div>
+          </div>
+
+          <aside
+            id="admin-issues-detail-drawer"
+            class="detail-drawer detail-drawer--inline"
+            aria-label="Bildirim detayı ve durum güncelleme"
+            hidden
+          ></aside>
         </div>
       </main>
 
       <div id="site-footer-mount"></div>
     </div>
   </div>
-  <script src="/assets/vendor/ol/ol.js" defer></script>
-  <script type="module" src="/assets/js/pages/shell.js"></script>
+  <script type="module" src="/assets/js/pages/admin-issues.js"></script>
 </body>
 </html>

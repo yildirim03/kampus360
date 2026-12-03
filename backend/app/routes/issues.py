@@ -146,6 +146,19 @@ def list_issues():
     with conn.cursor() as cur:
         cur.execute(
             f"""
+            SELECT COUNT(*) AS total_count
+            FROM issues i
+            JOIN campuses c ON c.id = i.campus_id
+            JOIN issue_categories cat ON cat.id = i.category_id
+            WHERE {where_sql}
+            """,
+            params,
+        )
+        total_count_row = cur.fetchone()
+        total_count = int(total_count_row["total_count"]) if total_count_row else 0
+
+        cur.execute(
+            f"""
             SELECT
                 i.id,
                 i.user_id,
@@ -193,6 +206,7 @@ def list_issues():
             {
                 "includes_synthetic": include_synthetic,
                 "count": len(rows),
+                "total_count": total_count,
                 "issues": [_serialize_issue(r, user) for r in rows],
             }
         ),

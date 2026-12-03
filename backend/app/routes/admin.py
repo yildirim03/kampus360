@@ -14,6 +14,14 @@ from app.security import admin_required, csrf_required, load_current_user
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 
+ADMIN_ISSUES_MAX_LIMIT = 250
+ADMIN_SORT_SQL = {
+    "priority": "COALESCE(pr.priority_score, 0) DESC, i.created_at DESC, i.id DESC",
+    "newest": "i.created_at DESC, i.id DESC",
+    "oldest": "i.created_at ASC, i.id ASC",
+}
+
+
 def _parse_iso_date(raw: str | None) -> date | None:
     if not raw:
         return None
@@ -26,16 +34,27 @@ def _parse_iso_date(raw: str | None) -> date | None:
 @admin_bp.get("/issues")
 @admin_required
 def admin_list_issues():
-    """Yönetici için çoklu filtreli bildirim listesi (varsayılan: yalnız gerçek bildirimler)."""
+    """Yönetici için çoklu filtreli ve sayfalı bildirim listesi."""
     status_filter = request.args.get("status", "").strip()
     category_code = request.args.get("category_code", "").strip()
     building_id_raw = request.args.get("building_id", "").strip()
     date_from_raw = request.args.get("date_from", "").strip()
     date_to_raw = request.args.get("date_to", "").strip()
     include_synthetic = _parse_bool_arg("include_synthetic", default=False)
+    sort_key = request.args.get("sort", "priority").strip().lower() or "priority"
 
     if status_filter and status_filter not in VALID_STATUSES:
         return jsonify({"error": "Geçersiz bildirim durumu filtresi."}), 400
+
+    if sort_key not in ADMIN_SORT_SQL:
+        return jsonify(
+            {
+                "error": (
+                    "Geçersiz sıralama parametresi (sort). "
+                    "İzinli değerler: priority, newest, oldest."
+                )
+            }
+        ), 400
 
     building_id: int | None = None
     if building_id_raw:
@@ -48,6 +67,23 @@ def admin_list_issues():
     date_to = _parse_iso_date(date_to_raw)
     if (date_from_raw and date_from is None) or (date_to_raw and date_to is None):
         return jsonify({"error": "Tarih filtreleri YYYY-MM-DD biçiminde olmalıdır."}), 400
+    if date_from is not None and date_to is not None and date_from > date_to:
+        return jsonify({"error": "Başlangıç tarihi bitiş tarihinden büyük olamaz."}), 400
+
+    limit_raw = request.args.get("limit", "").strip()
+    offset_raw = request.args.get("offset", "").strip()
+    try:
+        limit = int(limit_raw) if limit_raw else ADMIN_ISSUES_MAX_LIMIT
+        offset = int(offset_raw) if offset_raw else 0
+    except ValueError:
+        return jsonify({"error": "Geçersiz sayfalama parametresi (limit/offset)."}), 400
+
+    if limit < 1 or limit > ADMIN_ISSUES_MAX_LIMIT:
+        return jsonify(
+            {"error": f"limit parametresi 1 ile {ADMIN_ISSUES_MAX_LIMIT} arasında olmalıdır."}
+        ), 400
+    if offset < 0:
+        return jsonify({"error": "offset parametresi 0 veya daha büyük olmalıdır."}), 400
 
     conditions = ["c.code = %s"]
     params: list[Any] = [current_app.config.get("DEFAULT_CAMPUS_CODE", "sau_esentepe")]
@@ -71,8 +107,22 @@ def admin_list_issues():
         params.append(date_to)
 
     where_sql = " AND ".join(conditions)
+    order_sql = ADMIN_SORT_SQL[sort_key]
     conn = get_db()
     with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT COUNT(*) AS total_count
+            FROM issues i
+            JOIN campuses c ON c.id = i.campus_id
+            JOIN issue_categories cat ON cat.id = i.category_id
+            WHERE {where_sql}
+            """,
+            params,
+        )
+        total_count_row = cur.fetchone()
+        total_count = int(total_count_row["total_count"]) if total_count_row else 0
+
         cur.execute(
             f"""
             SELECT
@@ -106,10 +156,10 @@ def admin_list_issues():
             ) sup ON sup.issue_id = i.id
             LEFT JOIN vw_issue_priority pr ON pr.issue_id = i.id
             WHERE {where_sql}
-            ORDER BY COALESCE(pr.priority_score, 0) DESC, i.created_at DESC
-            LIMIT 250
+            ORDER BY {order_sql}
+            LIMIT %s OFFSET %s
             """,
-            params,
+            [*params, limit, offset],
         )
         rows = cur.fetchall()
 
@@ -145,6 +195,10 @@ def admin_list_issues():
             {
                 "includes_synthetic": include_synthetic,
                 "count": len(items),
+                "total_count": total_count,
+                "limit": limit,
+                "offset": offset,
+                "sort": sort_key,
                 "issues": items,
             }
         ),

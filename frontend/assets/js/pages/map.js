@@ -115,6 +115,7 @@ async function initMapPage() {
     offset: 0,
   };
   let currentIssues = [];
+  let totalCount = 0;
   let hasNextPage = false;
   let listSeq = 0;
   let listAbortController = null;
@@ -198,26 +199,30 @@ async function initMapPage() {
       filterResetBtn.hidden = !hasActiveFilters();
     }
 
-    // R-09 güvenli kapsam bildirimi: sayfadaki count asla tüm veri kümesi toplamı gibi sunulmaz
+    // R-09: API'nin döndürdüğü gerçek total_count ve geçerli sayfa aralığı gösterilir
     if (scopeTextEl) {
-      const pageNum = Math.floor(filterState.offset / PAGE_SIZE) + 1;
-      if (currentIssues.length === 0) {
+      if (totalCount === 0 || currentIssues.length === 0) {
         scopeTextEl.textContent = hasActiveFilters()
-          ? "Bu filtrelere uygun bildirim bulunmadı."
+          ? "Bu filtrelere uygun bildirim bulunamadı."
           : "Henüz kayıtlı bildirim bulunmuyor.";
-      } else if (filterState.offset === 0 && !hasNextPage) {
-        scopeTextEl.textContent = `${currentIssues.length} bildirim haritada ve listede gösteriliyor.`;
       } else {
-        scopeTextEl.textContent = `Sayfa ${pageNum}: ${currentIssues.length} kayıt yüklendi (harita ve liste bu sayfanın kapsamını yansıtır).`;
+        const startIdx = filterState.offset + 1;
+        const endIdx = filterState.offset + currentIssues.length;
+        if (filterState.offset === 0 && endIdx >= totalCount) {
+          scopeTextEl.textContent = `Gösterilen: ${startIdx}–${endIdx} / Toplam ${totalCount} bildirim`;
+        } else {
+          scopeTextEl.textContent = `Gösterilen: ${startIdx}–${endIdx} / Toplam ${totalCount} bildirim (harita bu sayfayı yansıtır)`;
+        }
       }
     }
 
     if (paginationEl) {
-      const showPagination = filterState.offset > 0 || hasNextPage;
+      const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+      const showPagination = totalCount > PAGE_SIZE || filterState.offset > 0;
       paginationEl.hidden = !showPagination;
       if (showPagination) {
         const pageNum = Math.floor(filterState.offset / PAGE_SIZE) + 1;
-        if (pageLabelEl) pageLabelEl.textContent = `Sayfa ${pageNum}`;
+        if (pageLabelEl) pageLabelEl.textContent = `Sayfa ${pageNum} / ${totalPages}`;
         if (prevPageBtn) prevPageBtn.disabled = filterState.offset <= 0;
         if (nextPageBtn) nextPageBtn.disabled = !hasNextPage;
       }
@@ -317,7 +322,7 @@ async function initMapPage() {
     if (scopeTextEl) scopeTextEl.textContent = "Bildirimler yükleniyor...";
 
     const params = new URLSearchParams({
-      limit: String(PAGE_SIZE + 1),
+      limit: String(PAGE_SIZE),
       offset: String(filterState.offset),
     });
     if (filterState.category_code) params.set("category_code", filterState.category_code);
@@ -331,8 +336,14 @@ async function initMapPage() {
       if (seq !== listSeq) return;
 
       const rawList = Array.isArray(data && data.issues) ? data.issues : [];
-      hasNextPage = rawList.length > PAGE_SIZE;
-      currentIssues = hasNextPage ? rawList.slice(0, PAGE_SIZE) : rawList;
+      const parsedTotal =
+        data && Number.isFinite(Number(data.total_count))
+          ? Number(data.total_count)
+          : filterState.offset + rawList.length;
+
+      currentIssues = rawList;
+      totalCount = Math.max(0, parsedTotal);
+      hasNextPage = filterState.offset + currentIssues.length < totalCount;
 
       if (issuesLayer) {
         issuesLayer.setIssues(currentIssues);
@@ -346,6 +357,7 @@ async function initMapPage() {
       if (err && err.name === "AbortError") return;
       if (seq !== listSeq) return;
       currentIssues = [];
+      totalCount = 0;
       hasNextPage = false;
       if (issuesLayer) issuesLayer.setIssues([]);
       if (scopeTextEl) scopeTextEl.textContent = "Bildirimler alınamadı.";

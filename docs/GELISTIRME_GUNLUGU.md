@@ -339,3 +339,34 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - **`.venv/bin/pytest -v`:** **44/44 PASSED**.
 - **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
 - **Kullanıcı Onayı ve Takip Kaydı:** R-10 kapsamında uygulanan dengeli kartografik renk paleti kullanıcı tarafından tarayıcı incelemesiyle onaylandı; yardımcı kampüs katmanlarının semboloji revizyonu tamamlandı olarak kapatıldı. Kalan iki SLD uyumu (`issues_public.sld` -> **Aşama 6.4**, `issue_buffers_30m.sld` -> **Aşama 6.5**), `R-08`, `R-09` ve örtüşen bildirim işaretçilerinin seçilebilirliği takip listesinde açık tutulmuştur. Veritabanı geometrileri, SQL VIEW'lar, kullanıcı hesapları, 4 manuel test bildirimi ve 1 yüklenen fotoğraf değiştirilmeden korundu.
+
+
+---
+
+## 2026-12-03 — Aşama 6.4: Yönetici Genel Bakış, Bildirim Yönetimi, R-09 Sayfalama ve `issues_public.sld` Tutarlılığı
+
+### 1. Teknik Kararlar ve Yapılan Çalışmalar
+- **TK-36 (R-09 Geriye Dönük Uyumlu Toplam Sayı, Sayfalama ve Deterministik Sıralama):**
+  - `backend/app/routes/issues.py` (`GET /api/issues`) ve `backend/app/routes/admin.py` (`GET /api/admin/issues`) uç noktalarına aynı `WHERE` koşullarıyla ayrı `SELECT COUNT(*) AS total_count` sorgusu eklendi; mevcut `count` alanının dönen kayıt sayısı anlamı korundu.
+  - `GET /api/admin/issues` uç noktasına doğrulanmış `limit` (`1..250`, varsayılan `250`), `offset` (`>= 0`), `date_from > date_to` doğrulaması (`400`) ve deterministik `id` tie-breaker'lı `sort` parametresi (`priority` [geriye dönük uyumlu varsayılan], `newest`, `oldest`) eklendi.
+  - Öğrenci `/harita` sayfası (`frontend/assets/js/pages/map.js`) `limit = PAGE_SIZE` (`50`) ve gerçek `total_count` verisine geçirildi (`Gösterilen: 1–4 / Toplam 4 bildirim`).
+- **TK-37 (Yönetici Genel Bakış, R-08 Şeffaflığı ve Ortak Harita Yeniden Kullanımı):**
+  - `frontend/pages/admin-dashboard.html` ve `frontend/assets/js/pages/admin-dashboard.js` geliştirildi: `GET /api/admin/stats` verisinden 6 tıklanabilir KPI kartı, ek kütüphanesiz erişilebilir HTML/CSS kategori yatay çubuk grafiği (0 kayıtta yanıltıcı grafik çizmez), `LIMIT 25` sınırı açıkça belirtilen bina bazlı özet ve mevcut ortak OpenLayers modülleriyle (`campus-config.js`, `campus-map.js`, `layer-panel.js`, `issues-layer.js`) dengeli kartografik palette canlı kampüs haritası eklendi.
+  - `R-08` (SQL VIEW sentetik veri tutarsızlığı) Aşama 6.5 öncesi açık tutulduğu için `vw_issue_priority` skorları doğrulanmış analiz sonucu olarak gösterilmedi; alt tablo açık şeffaflık notuyla `GET /api/admin/issues?sort=newest&limit=10` üzerinden **Son Bildirimler** görünümüne bağlandı.
+- **TK-38 (Bildirim Yönetimi, Ortak Detay/Durum Güncelleme ve Sentetik Kapsam Anahtarı):**
+  - `frontend/assets/js/components/issue-detail.js` bileşeni `mode: "admin"` seçeneğiyle genişletildi: 5 durum geçişi, 1000 karakterlik sayaçlı yönetici notu, kaydetmeden önce geçiş özeti, çift gönderim engeli, CSRF korumalı `PATCH /api/admin/issues/<id>/status` ve başarı sonrası detay/zaman çizelgesi/liste/harita/istatistik eşzamanlı güncellemesi.
+  - `frontend/pages/admin-issues.html` ve `frontend/assets/js/pages/admin-issues.js` ile çoklu filtreleme, tarih doğrulaması, URL sorgu desteği (KPI kart bağlantılarıyla uyumlu), `AbortController` yarış-koşulu koruması, `total_count` sayfalaması ve mobil kart düzeni uygulandı.
+  - Yönetici üst çubuğundaki `.scope-pill` bileşeni etkileşimli `#admin-synthetic-toggle` anahtarına dönüştürüldü (varsayılan kapalı, `localStorage`/`sessionStorage` kullanılmaz; URL + bellek içi durum yönetimi). Öğrenci haritasının varsayılan kapsamı etkilenmez.
+- **TK-39 (R-10 `issues_public.sld` Durum Renk Eşitlemesi):**
+  - `gis/styles/issues_public.sld` içindeki beş durum rengi `UI_UX_TASARIM.md` §2.3 paletine (`open: #2563EB`, `in_review: #F59E0B`, `planned: #8B5CF6`, `resolved: #10B981`, `rejected: #EF4444` açık kural) güncellendi; `scripts/configure_geoserver.py` ile canlı GeoServer'a yayımlandı. Yardımcı kampüs SLD'leri ve `issue_buffers_30m.sld` değiştirilmedi.
+
+### 2. Doğrulama Sonuçları (Aşama 6.4)
+- **`.venv/bin/pytest -v` (izole `kampus360_test` DB):** **46/46 PASSED** (önceki 44 test + 2 yeni Aşama 6.4 testi: R-09 `total_count`/sayfalama/deterministik sıralama/tarih doğrulaması/sentetik tutarlılığı/RBAC-CSRF-1000 karakter durum güncelleme ve öğrenciye yansıması + `/yonetim` ve `/yonetim/bildirimler` işaretlemesi, `issues_public.sld` 5 renk kontrolü ve canlı GeoServer `vw_issues_public` WMS PNG).
+- **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
+- **Headless Chrome CDP Çoklu Çözünürlük Doğrulaması (Yerel geliştirme DB ve 4 manuel test kaydı korunmuştur):**
+  - Canlı `http://127.0.0.1:5000/harita` (salt okunur): R-09 `"Gösterilen: 1–4 / Toplam 4 bildirim"`, 4 kart / 4 işaretçi, `overflow: false`, 0 konsol hatası.
+  - İzole `kampus360_test` geçici test sunucusu üzerinde `/yonetim` ve `/yonetim/bildirimler`: 6 KPI, kategori çubuk grafiği, bina özeti, harita işaretçileri, sentetik toggle aç/kapa (`3 -> 5 -> 3`), KPI->filtreli liste geçişi, detay çekmecesi ve `open -> in_review` durum güncellemesinin aktif `Durum = Yeni` filtresinden kaydı otomatik çıkarması doğrulandı.
+  - Görsel incelemede tespit edilen `.alert[hidden]` gizleme kuralı eksikliği (`components.css`), `sprite.svg` içinde bulunmayan `icon-triangle-alert` referansı (`icon-info` ile değiştirildi) ve boş filtrede gizli `tbody` temizliği düzeltilip yeniden doğrulandı.
+  - Responsive matrisi (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568`): `/yonetim` ve `/yonetim/bildirimler` sayfalarının tüm çözünürlüklerinde `overflow: false`, **0 konsol hatası ve 0 JS istisnası**.
+- **Kullanıcı Tarayıcı Doğrulaması ve Onay (18 Manuel Kontrol):** Yönetici genel bakış ekranı, istatistik kartları, kategori dağılımı, bina bazlı özet, kampüs haritası, bildirim yönetimi, filtreleme, durum güncelleme ve sentetik veri kapsamı işlevleri kullanıcı tarafından **18 manuel kontrol** ile incelenerek onaylandı; mevcut UI/UX tasarımının korunmasına karar verildi.
+- **Kapanış ve Açık Takipler:** `R-09` (`total_count` ve sayfalama) kapatıldı; `R-10` kapsamında yardımcı kampüs katmanları ve `issues_public.sld` tamamlandı (`issue_buffers_30m.sld` Aşama 6.5 için açık bırakıldı); `R-08` (sentetik veri ve mekânsal analiz tutarlılığı), örtüşen bildirim işaretçilerinin seçilebilirliği, manuel geliştirme test verilerinin teslim öncesi temizlenmesi ve henüz yapılmayan klavye/ekran okuyucu/dokunmatik erişilebilirlik kontrolleri açık tutuldu. Mevcut geliştirme hesapları, bildirimler, durum geçmişleri ve yüklenen fotoğraf değiştirilmeden korundu; R-08 çözümüne ve Aşama 6.5'e geçilmedi.

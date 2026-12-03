@@ -31,13 +31,17 @@ function statusLabel(code) {
   return (ISSUE_STATUSES[code] && ISSUE_STATUSES[code].label) || String(code || "Bilinmiyor");
 }
 
+const STATUS_ORDER = ["open", "in_review", "planned", "resolved", "rejected"];
+const MAX_ADMIN_NOTE_LENGTH = 1000;
+
 export function createIssueDetailPanel({
   drawerEl,
   getSession,
-  mode = "map", // "map" | "my-issues"
+  mode = "map", // "map" | "my-issues" | "admin"
   onClose,
   onFocusIssue,
   onSupportChanged,
+  onStatusUpdated,
 }) {
   if (!drawerEl) {
     throw new Error("Bildirim detay paneli hedefi bulunamadı.");
@@ -48,6 +52,7 @@ export function createIssueDetailPanel({
   let detailSeq = 0;
   let detailController = null;
   let supportBusy = false;
+  let statusBusy = false;
   let lastTriggerEl = null;
 
   const close = () => {
@@ -140,13 +145,14 @@ export function createIssueDetailPanel({
     );
   };
 
-  const renderIssue = (issue) => {
+  const renderIssue = (issue, { statusSuccessMessage = "" } = {}) => {
     currentIssue = issue;
     drawerEl.textContent = "";
     drawerEl.hidden = false;
 
     const session = typeof getSession === "function" ? getSession() : null;
     const isAuth = Boolean(session && session.authenticated);
+    const isAdminMode = mode === "admin";
 
     const closeBtn = el(
       "button",
@@ -159,11 +165,16 @@ export function createIssueDetailPanel({
       [createIcon("x", "icon icon-sm")]
     );
 
+    const headMetaItems = [
+      el("span", { className: "detail-drawer-id", text: `Bildirim #${issue.id}` }),
+      createStatusBadge(issue.status),
+    ];
+    if (issue.is_synthetic) {
+      headMetaItems.push(el("span", { className: "synthetic-badge", text: "Test Verisi" }));
+    }
+
     const header = el("div", { className: "detail-drawer-header" }, [
-      el("div", { className: "detail-drawer-head-meta" }, [
-        el("span", { className: "detail-drawer-id", text: `Bildirim #${issue.id}` }),
-        createStatusBadge(issue.status),
-      ]),
+      el("div", { className: "detail-drawer-head-meta" }, headMetaItems),
       closeBtn,
     ]);
 
@@ -185,7 +196,7 @@ export function createIssueDetailPanel({
       el("p", { className: "detail-description", text: issue.description })
     );
 
-    // Destekleme ve haritada odaklanma aksiyon çubuğu
+    // Destekleme / harita aksiyon çubuğu
     const supportFeedbackEl = el("div", {
       className: "detail-support-feedback",
       "aria-live": "polite",
@@ -193,89 +204,20 @@ export function createIssueDetailPanel({
 
     const actionRow = el("div", { className: "detail-action-row" });
 
-    const isRejected = issue.status === "rejected";
-    if (isRejected) {
-      actionRow.appendChild(
-        el("span", { className: "detail-support-locked" }, [
-          createIcon("circle-x", "icon icon-sm"),
-          el("span", { text: "Reddedilmiş bildirimler desteklenemez" }),
-        ])
-      );
-    } else {
-      const supportCountLabel = `${Number(issue.support_count) || 0} destek`;
-      const supportBtn = el(
-        "button",
-        {
-          type: "button",
-          id: "detail-support-btn",
-          className: issue.supported_by_me ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm",
-          "aria-pressed": String(Boolean(issue.supported_by_me)),
-        },
-        [
-          createIcon("thumbs-up", "icon icon-sm"),
-          el("span", {
-            text: !isAuth
-              ? `Destekle (${supportCountLabel})`
-              : issue.supported_by_me
-                ? `Destekledin · Geri Al (${supportCountLabel})`
-                : `Destekle (${supportCountLabel})`,
-          }),
-        ]
-      );
-
-      supportBtn.addEventListener("click", async () => {
-        if (supportBusy) return;
-        if (!isAuth) {
-          const returnPath = mode === "my-issues" ? ROUTES.myIssues : ROUTES.map;
-          window.location.assign(`${ROUTES.login}?next=${encodeURIComponent(returnPath)}`);
-          return;
-        }
-
-        supportBusy = true;
-        supportBtn.disabled = true;
-        supportBtn.setAttribute("aria-busy", "true");
-        renderAlert(supportFeedbackEl, "info", "");
-
-        const method = currentIssue.supported_by_me ? "DELETE" : "POST";
-        try {
-          const res = await apiRequest(`/api/issues/${currentIssue.id}/support`, { method });
-          supportBusy = false;
-          currentIssue.supported_by_me = Boolean(res.supported_by_me);
-          currentIssue.support_count = Number(res.support_count);
-
-          if (typeof onSupportChanged === "function") {
-            onSupportChanged({
-              issueId: currentIssue.id,
-              supported_by_me: currentIssue.supported_by_me,
-              support_count: currentIssue.support_count,
-            });
-          }
-          renderIssue(currentIssue);
-        } catch (err) {
-          supportBusy = false;
-          supportBtn.disabled = false;
-          supportBtn.removeAttribute("aria-busy");
-
-          if (err instanceof ApiError && err.status === 401) {
-            renderAlert(
-              supportFeedbackEl,
-              "danger",
-              "Oturumunuz sona erdi. Desteklemek için yeniden giriş yapın."
-            );
-          } else {
-            renderAlert(
-              supportFeedbackEl,
-              "danger",
-              (err && err.message) || "Destek işlemi tamamlanamadı."
-            );
-          }
-        }
-      });
-
-      actionRow.appendChild(supportBtn);
-    }
-
-    if (mode === "my-issues") {
+    if (isAdminMode) {
+      if (typeof onFocusIssue === "function") {
+        actionRow.appendChild(
+          el(
+            "button",
+            {
+              type: "button",
+              className: "btn btn-secondary btn-sm",
+              onClick: () => onFocusIssue(issue),
+            },
+            [createIcon("crosshair", "icon icon-sm"), el("span", { text: "Haritada Odaklan" })]
+          )
+        );
+      }
       actionRow.appendChild(
         el(
           "a",
@@ -286,18 +228,113 @@ export function createIssueDetailPanel({
           [createIcon("map", "icon icon-sm"), el("span", { text: "Haritada Göster" })]
         )
       );
-    } else if (typeof onFocusIssue === "function") {
-      actionRow.appendChild(
-        el(
+    } else {
+      const isRejected = issue.status === "rejected";
+      if (isRejected) {
+        actionRow.appendChild(
+          el("span", { className: "detail-support-locked" }, [
+            createIcon("circle-x", "icon icon-sm"),
+            el("span", { text: "Reddedilmiş bildirimler desteklenemez" }),
+          ])
+        );
+      } else {
+        const supportCountLabel = `${Number(issue.support_count) || 0} destek`;
+        const supportBtn = el(
           "button",
           {
             type: "button",
-            className: "btn btn-secondary btn-sm",
-            onClick: () => onFocusIssue(issue),
+            id: "detail-support-btn",
+            className: issue.supported_by_me ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm",
+            "aria-pressed": String(Boolean(issue.supported_by_me)),
           },
-          [createIcon("crosshair", "icon icon-sm"), el("span", { text: "Konuma Odaklan" })]
-        )
-      );
+          [
+            createIcon("thumbs-up", "icon icon-sm"),
+            el("span", {
+              text: !isAuth
+                ? `Destekle (${supportCountLabel})`
+                : issue.supported_by_me
+                  ? `Destekledin · Geri Al (${supportCountLabel})`
+                  : `Destekle (${supportCountLabel})`,
+            }),
+          ]
+        );
+
+        supportBtn.addEventListener("click", async () => {
+          if (supportBusy) return;
+          if (!isAuth) {
+            const returnPath = mode === "my-issues" ? ROUTES.myIssues : ROUTES.map;
+            window.location.assign(`${ROUTES.login}?next=${encodeURIComponent(returnPath)}`);
+            return;
+          }
+
+          supportBusy = true;
+          supportBtn.disabled = true;
+          supportBtn.setAttribute("aria-busy", "true");
+          renderAlert(supportFeedbackEl, "info", "");
+
+          const method = currentIssue.supported_by_me ? "DELETE" : "POST";
+          try {
+            const res = await apiRequest(`/api/issues/${currentIssue.id}/support`, { method });
+            supportBusy = false;
+            currentIssue.supported_by_me = Boolean(res.supported_by_me);
+            currentIssue.support_count = Number(res.support_count);
+
+            if (typeof onSupportChanged === "function") {
+              onSupportChanged({
+                issueId: currentIssue.id,
+                supported_by_me: currentIssue.supported_by_me,
+                support_count: currentIssue.support_count,
+              });
+            }
+            renderIssue(currentIssue);
+          } catch (err) {
+            supportBusy = false;
+            supportBtn.disabled = false;
+            supportBtn.removeAttribute("aria-busy");
+
+            if (err instanceof ApiError && err.status === 401) {
+              renderAlert(
+                supportFeedbackEl,
+                "danger",
+                "Oturumunuz sona erdi. Desteklemek için yeniden giriş yapın."
+              );
+            } else {
+              renderAlert(
+                supportFeedbackEl,
+                "danger",
+                (err && err.message) || "Destek işlemi tamamlanamadı."
+              );
+            }
+          }
+        });
+
+        actionRow.appendChild(supportBtn);
+      }
+
+      if (mode === "my-issues") {
+        actionRow.appendChild(
+          el(
+            "a",
+            {
+              className: "btn btn-secondary btn-sm",
+              href: `${ROUTES.map}?bildirim=${encodeURIComponent(String(issue.id))}`,
+            },
+            [createIcon("map", "icon icon-sm"), el("span", { text: "Haritada Göster" })]
+          )
+        );
+      } else if (typeof onFocusIssue === "function") {
+        actionRow.appendChild(
+          el(
+            "button",
+            {
+              type: "button",
+              className: "btn btn-secondary btn-sm",
+              onClick: () => onFocusIssue(issue),
+            },
+            [createIcon("crosshair", "icon icon-sm"), el("span", { text: "Konuma Odaklan" })]
+          )
+        );
+      }
     }
 
     body.append(actionRow, supportFeedbackEl);
@@ -387,6 +424,194 @@ export function createIssueDetailPanel({
       );
     }
     body.appendChild(photoSection);
+
+    // Yönetici durum güncelleme formu (yalnızca mode === "admin")
+    if (isAdminMode) {
+      const statusFeedbackEl = el("div", {
+        className: "admin-status-feedback",
+        "aria-live": "polite",
+      });
+      if (statusSuccessMessage) {
+        renderAlert(statusFeedbackEl, "success", statusSuccessMessage);
+      }
+
+      const statusSelect = el(
+        "select",
+        {
+          id: "admin-status-select",
+          className: "form-select",
+          name: "status",
+        },
+        STATUS_ORDER.map((code) => {
+          const opt = el("option", { value: code, text: statusLabel(code) });
+          if (code === issue.status) opt.selected = true;
+          return opt;
+        })
+      );
+
+      const noteInput = el("textarea", {
+        id: "admin-status-note",
+        className: "form-textarea admin-status-note",
+        name: "note",
+        rows: "3",
+        maxlength: String(MAX_ADMIN_NOTE_LENGTH),
+        placeholder: "İsteğe bağlı yönetici değerlendirme veya müdahale notu (en fazla 1000 karakter)...",
+      });
+
+      const noteCounter = el("span", {
+        className: "form-help",
+        text: `0 / ${MAX_ADMIN_NOTE_LENGTH} karakter`,
+      });
+
+      const previewLine = el("p", {
+        className: "admin-status-preview",
+        text: "",
+      });
+
+      const submitBtn = el(
+        "button",
+        {
+          type: "submit",
+          id: "admin-status-submit",
+          className: "btn btn-primary btn-sm btn-block",
+        },
+        [createIcon("circle-check", "icon icon-sm"), el("span", { text: "Durumu Güncelle" })]
+      );
+
+      const updatePreview = () => {
+        const nextStatus = statusSelect.value;
+        const noteText = noteInput.value.trim();
+        noteCounter.textContent = `${noteInput.value.length} / ${MAX_ADMIN_NOTE_LENGTH} karakter`;
+
+        if (nextStatus === issue.status && !noteText) {
+          previewLine.textContent =
+            "Kaydetmek için yeni bir durum seçin veya açıklayıcı not girin.";
+          submitBtn.disabled = true;
+        } else if (nextStatus === issue.status) {
+          previewLine.textContent = `Mevcut durum (${statusLabel(issue.status)}) korunarak durum geçmişine not eklenecek.`;
+          submitBtn.disabled = statusBusy;
+        } else {
+          previewLine.textContent = `Geçiş: ${statusLabel(issue.status)} → ${statusLabel(nextStatus)}${noteText ? " (not ekli)" : ""}`;
+          submitBtn.disabled = statusBusy;
+        }
+      };
+
+      statusSelect.addEventListener("change", updatePreview);
+      noteInput.addEventListener("input", updatePreview);
+      updatePreview();
+
+      const statusForm = el(
+        "form",
+        {
+          id: "admin-status-form",
+          className: "admin-status-form",
+          novalidate: "novalidate",
+        },
+        [
+          el("div", { className: "form-group" }, [
+            el("label", { className: "form-label", for: "admin-status-select", text: "Yeni Durum" }),
+            statusSelect,
+          ]),
+          el("div", { className: "form-group" }, [
+            el("label", { className: "form-label", for: "admin-status-note", text: "Yönetici Notu" }),
+            noteInput,
+            noteCounter,
+          ]),
+          previewLine,
+          statusFeedbackEl,
+          submitBtn,
+        ]
+      );
+
+      statusForm.addEventListener("submit", async (evt) => {
+        evt.preventDefault();
+        if (statusBusy) return;
+
+        const nextStatus = statusSelect.value;
+        const noteText = noteInput.value.trim();
+
+        if (!STATUS_ORDER.includes(nextStatus)) {
+          renderAlert(statusFeedbackEl, "danger", "Geçerli bir bildirim durumu seçin.");
+          return;
+        }
+        if (noteText.length > MAX_ADMIN_NOTE_LENGTH) {
+          renderAlert(
+            statusFeedbackEl,
+            "danger",
+            `Yönetici notu en fazla ${MAX_ADMIN_NOTE_LENGTH} karakter olabilir.`
+          );
+          return;
+        }
+        if (nextStatus === currentIssue.status && !noteText) {
+          renderAlert(
+            statusFeedbackEl,
+            "warning",
+            "Mevcut durum zaten seçili. Durumu değiştirin veya bir not ekleyin."
+          );
+          return;
+        }
+
+        statusBusy = true;
+        submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
+        renderAlert(statusFeedbackEl, "info", "");
+
+        try {
+          const result = await apiRequest(`/api/admin/issues/${currentIssue.id}/status`, {
+            method: "PATCH",
+            body: { status: nextStatus, note: noteText },
+          });
+
+          const refreshedData = await apiRequest(`/api/issues/${currentIssue.id}`);
+          const refreshedIssue = (refreshedData && refreshedData.issue) || {
+            ...currentIssue,
+            status: nextStatus,
+            updated_at: result.updated_at || currentIssue.updated_at,
+          };
+
+          statusBusy = false;
+          renderIssue(refreshedIssue, {
+            statusSuccessMessage: `Bildirim durumu "${statusLabel(nextStatus)}" olarak güncellendi.`,
+          });
+
+          if (typeof onStatusUpdated === "function") {
+            onStatusUpdated({
+              issueId: refreshedIssue.id,
+              result,
+              issue: refreshedIssue,
+            });
+          }
+        } catch (err) {
+          statusBusy = false;
+          submitBtn.removeAttribute("aria-busy");
+          updatePreview();
+
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            renderAlert(
+              statusFeedbackEl,
+              "danger",
+              (err && err.message) || "Yönetici oturumu veya CSRF doğrulaması başarısız oldu."
+            );
+          } else {
+            renderAlert(
+              statusFeedbackEl,
+              "danger",
+              (err && err.message) || "Durum güncellenirken bir hata oluştu."
+            );
+          }
+        }
+      });
+
+      const statusSection = el(
+        "section",
+        { className: "detail-section", "aria-label": "Bildirim durumunu güncelle" },
+        [
+          el("h3", { className: "detail-section-title", text: "Durum Güncelle" }),
+          statusForm,
+        ]
+      );
+      body.appendChild(statusSection);
+    }
 
     // Kronolojik durum geçmişi zaman çizelgesi
     const historySection = el(

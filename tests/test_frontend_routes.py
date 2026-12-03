@@ -49,6 +49,8 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/pages/home.js",
     "/assets/js/pages/map.js",
     "/assets/js/pages/my-issues.js",
+    "/assets/js/pages/admin-dashboard.js",
+    "/assets/js/pages/admin-issues.js",
     "/assets/js/pages/login.js",
     "/assets/js/pages/register.js",
     "/assets/icons/sprite.svg",
@@ -1033,3 +1035,86 @@ def test_stage633_list_filters_pagination_detail_support_and_my_issues_isolation
                 with conn.cursor() as cur:
                     cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
                     conn.commit()
+
+
+def test_stage64_admin_pages_markup_no_placeholders_and_sld_colors(
+    app: Flask, frontend_users: None
+) -> None:
+    """Yönetici genel bakış/bildirim yönetimi sayfaları ve issues_public.sld doğrulanır."""
+    adm = app.test_client()
+    login = adm.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert login.status_code == 200
+
+    dash_html = adm.get("/yonetim").get_data(as_text=True)
+    for marker in (
+        'id="admin-synthetic-toggle"',
+        'id="kpi-total"',
+        'id="admin-campus-map"',
+        'id="dash-category-chart"',
+        'id="dash-building-summary"',
+        'id="dash-recent-tbody"',
+        'id="admin-detail-drawer"',
+        "/assets/js/pages/admin-dashboard.js",
+        "R-08",
+    ):
+        assert marker in dash_html, f"Eksik genel bakış öğesi: {marker}"
+    assert "Aşama 6.1" not in dash_html
+    assert "Aşama 6.4'te" not in dash_html
+
+    issues_html = adm.get("/yonetim/bildirimler").get_data(as_text=True)
+    for marker in (
+        'id="admin-synthetic-toggle"',
+        'id="adm-f-status"',
+        'id="adm-f-category"',
+        'id="adm-f-building"',
+        'id="adm-f-from"',
+        'id="adm-f-to"',
+        'id="adm-f-sort"',
+        'id="adm-f-reset"',
+        'id="admin-issues-pagination"',
+        'id="admin-issues-detail-drawer"',
+        "/assets/js/pages/admin-issues.js",
+    ):
+        assert marker in issues_html, f"Eksik bildirim yönetimi öğesi: {marker}"
+    assert "Aşama 6.4'te" not in issues_html
+    assert 'id="adm-f-status" name="status"' in issues_html
+
+    # R-10: issues_public.sld durum renkleri §2.3 paletiyle birebir eşleşmeli
+    sld_path = Path(PROJECT_ROOT) / "gis" / "styles" / "issues_public.sld"
+    sld_text = sld_path.read_text(encoding="utf-8")
+    for expected in (
+        "#2563EB",
+        "#F59E0B",
+        "#8B5CF6",
+        "#10B981",
+        "#EF4444",
+        "<ogc:Literal>rejected</ogc:Literal>",
+    ):
+        assert expected in sld_text, f"issues_public.sld eksik: {expected}"
+
+    # Canlı GeoServer vw_issues_public WMS PNG doğrulaması
+    cfg = adm.get("/api/campus/config").get_json()["campus"]
+    x1, y1 = _lonlat_to_epsg3857(cfg["bbox"][0], cfg["bbox"][1])
+    x2, y2 = _lonlat_to_epsg3857(cfg["bbox"][2], cfg["bbox"][3])
+    wms_qs = urlencode(
+        {
+            "SERVICE": "WMS",
+            "VERSION": "1.3.0",
+            "REQUEST": "GetMap",
+            "LAYERS": "kampus360:vw_issues_public",
+            "STYLES": "",
+            "FORMAT": "image/png",
+            "TRANSPARENT": "true",
+            "CRS": "EPSG:3857",
+            "BBOX": f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}",
+            "WIDTH": "256",
+            "HEIGHT": "256",
+        }
+    )
+    wms_resp = adm.get(f"/api/geoserver/wms?{wms_qs}")
+    assert wms_resp.status_code == 200
+    assert wms_resp.content_type.startswith("image/png")
+    assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"

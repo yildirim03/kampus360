@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Yönetici Genel Bakış — Kampüs360</title>
+  <link rel="stylesheet" href="/assets/vendor/ol/ol.css">
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/components.css">
   <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/map.css">
   <link rel="stylesheet" href="/assets/css/responsive.css">
 </head>
 <body>
@@ -25,82 +27,193 @@
           <h1 class="admin-topbar-title">Genel Bakış</h1>
         </div>
         <div class="admin-topbar-right">
-          <span class="scope-pill">Sentetik test verisi: Kapalı</span>
+          <button
+            type="button"
+            id="admin-synthetic-toggle"
+            class="scope-pill scope-toggle"
+            aria-pressed="false"
+            title="Sentetik test kayıtlarını istatistiklere, haritaya ve listeye dahil et veya gizle"
+          >
+            <span class="scope-toggle-dot" aria-hidden="true"></span>
+            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+          </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
       <main id="main-content" class="admin-content">
-        <div class="alert alert-info" role="status" style="margin-bottom: var(--space-4);">
+        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-4);">
           <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-          <span>Aşama 6.1 arayüz iskeleti: Gerçek veriler Aşama 6.4'te <code>/api/admin/stats</code> ve <code>/api/admin/priority</code> uç noktalarından yüklenecektir. Aşağıda sahte sayı kullanılmamıştır.</span>
+          <span id="admin-synthetic-banner-text">
+            Sentetik test kayıtları bu ekrana dahil edildi. Gösterilen sayılar gerçek ve sentetik kayıtların toplamıdır; öğrenci haritası varsayılan olarak yalnızca gerçek kayıtları gösterir.
+          </span>
         </div>
 
+        <div id="admin-dashboard-alert" aria-live="polite" style="margin-bottom: var(--space-4);"></div>
+
         <section class="kpi-grid" aria-label="Durum özeti kartları">
-          <div class="kpi-card"><div class="kpi-label">Toplam</div><div class="kpi-value">—</div></div>
-          <div class="kpi-card"><div class="kpi-label">Yeni</div><div class="kpi-value">—</div></div>
-          <div class="kpi-card"><div class="kpi-label">İnceleniyor</div><div class="kpi-value">—</div></div>
-          <div class="kpi-card"><div class="kpi-label">Planlandı</div><div class="kpi-value">—</div></div>
-          <div class="kpi-card"><div class="kpi-label">Çözüldü</div><div class="kpi-value">—</div></div>
-          <div class="kpi-card"><div class="kpi-label">Reddedildi</div><div class="kpi-value">—</div></div>
+          <a class="kpi-card kpi-card--link" href="/yonetim/bildirimler" data-kpi-status="">
+            <div class="kpi-label">Toplam</div>
+            <div class="kpi-value" id="kpi-total">—</div>
+          </a>
+          <a class="kpi-card kpi-card--link kpi-card--open" href="/yonetim/bildirimler?status=open" data-kpi-status="open">
+            <div class="kpi-label">Yeni</div>
+            <div class="kpi-value" id="kpi-open">—</div>
+          </a>
+          <a class="kpi-card kpi-card--link kpi-card--in_review" href="/yonetim/bildirimler?status=in_review" data-kpi-status="in_review">
+            <div class="kpi-label">İnceleniyor</div>
+            <div class="kpi-value" id="kpi-in-review">—</div>
+          </a>
+          <a class="kpi-card kpi-card--link kpi-card--planned" href="/yonetim/bildirimler?status=planned" data-kpi-status="planned">
+            <div class="kpi-label">Planlandı</div>
+            <div class="kpi-value" id="kpi-planned">—</div>
+          </a>
+          <a class="kpi-card kpi-card--link kpi-card--resolved" href="/yonetim/bildirimler?status=resolved" data-kpi-status="resolved">
+            <div class="kpi-label">Çözüldü</div>
+            <div class="kpi-value" id="kpi-resolved">—</div>
+          </a>
+          <a class="kpi-card kpi-card--link kpi-card--rejected" href="/yonetim/bildirimler?status=rejected" data-kpi-status="rejected">
+            <div class="kpi-label">Reddedildi</div>
+            <div class="kpi-value" id="kpi-rejected">—</div>
+          </a>
         </section>
 
         <div class="dashboard-grid">
-          <section class="card" aria-labelledby="dash-map-title">
+          <section class="card dash-map-card" aria-labelledby="dash-map-title">
             <div class="card-header">
-              <h2 id="dash-map-title" class="card-title">Kampüs Haritası Özeti</h2>
+              <div>
+                <h2 id="dash-map-title" class="card-title">Kampüs Haritası Özeti</h2>
+                <p id="dash-map-scope" class="text-xs text-muted" style="margin: 2px 0 0;">Kampüs katmanları hazırlanıyor...</p>
+              </div>
               <a class="btn btn-secondary btn-sm" href="/yonetim/analiz">Analiz Merkezine Git</a>
             </div>
-            <div class="empty-state">
-              <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map"></use></svg>
-              <p class="empty-state-title">Genel harita görünümü (Aşama 6.4)</p>
-              <p class="text-xs" style="margin:0;">Yerel OpenLayers + GeoServer katmanlarıyla bağlanacaktır.</p>
+
+            <div class="admin-map-wrap">
+              <div id="admin-campus-map" class="campus-map-canvas" role="application" aria-label="Yönetici kampüs haritası"></div>
+
+              <div class="map-status-stack" aria-live="polite">
+                <div id="admin-map-loading" class="map-status-pill">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
+                  <span>Harita yükleniyor...</span>
+                </div>
+                <div id="admin-map-osm-offline" class="map-status-pill map-status-pill--warning" hidden>
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+                  <span>OSM altlığı çevrimdışı; yerel kampüs katmanları aktif.</span>
+                </div>
+                <div id="admin-map-error" class="map-status-pill map-status-pill--danger" hidden>
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-circle-x"></use></svg>
+                  <span id="admin-map-error-text">Yerel harita servisine ulaşılamıyor.</span>
+                  <button type="button" id="admin-map-retry" class="btn btn-secondary btn-sm">Tekrar Dene</button>
+                </div>
+              </div>
+
+              <div class="map-floating-controls" role="toolbar" aria-label="Harita kontrolleri">
+                <button type="button" id="admin-btn-layers" class="map-ctrl-btn" title="Katmanlar" aria-label="Katman panelini aç veya kapat" aria-expanded="false" aria-controls="admin-layer-panel">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
+                </button>
+                <button type="button" id="admin-btn-zoom-in" class="map-ctrl-btn" title="Yakınlaştır" aria-label="Haritayı yakınlaştır">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
+                </button>
+                <button type="button" id="admin-btn-zoom-out" class="map-ctrl-btn" title="Uzaklaştır" aria-label="Haritayı uzaklaştır">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-minus"></use></svg>
+                </button>
+                <button type="button" id="admin-btn-reset" class="map-ctrl-btn" title="Kampüse Odaklan" aria-label="Esentepe Kampüsüne odaklan">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-crosshair"></use></svg>
+                </button>
+              </div>
+
+              <aside id="admin-layer-panel" class="layer-panel" aria-label="Harita katmanları" hidden></aside>
+
+              <div class="map-bottom-bar">
+                <div id="admin-map-scale" class="map-scale-chip" aria-label="Harita ölçeği"></div>
+                <div id="admin-map-legend" class="map-legend-chip" aria-label="Harita lejantı"></div>
+              </div>
             </div>
           </section>
 
-          <section class="card" aria-labelledby="dash-cat-title">
-            <div class="card-header">
-              <h2 id="dash-cat-title" class="card-title">Kategori Dağılımı</h2>
-            </div>
-            <div class="empty-state">
-              <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chart-column"></use></svg>
-              <p class="empty-state-title">HTML/CSS/SVG yatay çubuk grafik (Aşama 6.4)</p>
-              <p class="text-xs" style="margin:0;">Ek grafik kütüphanesi kullanılmadan <code>/api/admin/stats</code> verisinden çizilecektir.</p>
-            </div>
-          </section>
+          <div class="dash-side-stack">
+            <section class="card" aria-labelledby="dash-cat-title">
+              <div class="card-header">
+                <h2 id="dash-cat-title" class="card-title">Kategori Dağılımı</h2>
+                <span id="dash-cat-total" class="text-xs text-muted"></span>
+              </div>
+              <div id="dash-category-chart" class="cat-chart" aria-live="polite">
+                <div class="list-state-box" role="status">
+                  <span>Kategori dağılımı yükleniyor...</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="dash-building-title">
+              <div class="card-header">
+                <h2 id="dash-building-title" class="card-title">Bina Bazlı Özet</h2>
+                <span class="text-xs text-muted">En fazla 25 bina</span>
+              </div>
+              <p class="text-xs text-muted" style="margin: 0 0 var(--space-3);">
+                Yalnızca en az bir bildirimle eşleşen binalar gösterilir (API üst sınırı: 25 bina).
+              </p>
+              <div id="dash-building-summary" aria-live="polite">
+                <div class="list-state-box" role="status">
+                  <span>Bina özeti yükleniyor...</span>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
 
-        <section class="card" aria-labelledby="dash-priority-title">
+        <section class="card" aria-labelledby="dash-recent-title">
           <div class="card-header">
-            <h2 id="dash-priority-title" class="card-title">Öncelikli Bakım Talepleri</h2>
-            <a class="btn btn-secondary btn-sm" href="/yonetim/oncelikler">Tüm Öncelikler</a>
+            <div>
+              <h2 id="dash-recent-title" class="card-title">Son Bildirimler</h2>
+              <p id="dash-recent-scope" class="text-xs text-muted" style="margin: 2px 0 0;">
+                En güncel kayıtlar oluşturulma tarihine göre listelenir.
+              </p>
+            </div>
+            <div class="dash-card-actions">
+              <a class="btn btn-primary btn-sm" href="/yonetim/bildirimler" id="dash-manage-all-link">Tüm Bildirimleri Yönet</a>
+              <a class="btn btn-secondary btn-sm" href="/yonetim/oncelikler">Bakım Öncelikleri</a>
+            </div>
           </div>
-          <p class="text-xs text-muted">Akademik karar destek göstergesi; resmî bakım önceliği değildir.</p>
-          <div class="table-wrap">
+
+          <div class="stage-note" role="note">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+            <span>
+              Akademik karar destek notu: Bakım önceliği skorları, sentetik veri tutarlılığı çalışması (R-08) tamamlandığında Aşama 6.5'te etkinleştirilecektir. Bu bölüm güvenilir tarih/kimlik sırasıyla en güncel bildirimleri gösterir.
+            </span>
+          </div>
+
+          <div id="dash-recent-table-wrap" class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Sıra</th>
                   <th>Bildirim</th>
                   <th>Kategori</th>
-                  <th>Bina</th>
+                  <th>Bina / Konum</th>
                   <th>Durum</th>
-                  <th>Skor</th>
+                  <th>Destek</th>
+                  <th>Tarih</th>
+                  <th>İşlem</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody id="dash-recent-tbody">
                 <tr>
-                  <td colspan="6" class="text-muted">Aşama 6.4'te <code>/api/admin/priority</code> yanıtıyla doldurulacaktır.</td>
+                  <td colspan="7" class="text-muted">Son bildirimler yükleniyor...</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <div id="dash-recent-cards" class="admin-mobile-cards" hidden></div>
         </section>
       </main>
 
       <div id="site-footer-mount"></div>
     </div>
   </div>
-  <script type="module" src="/assets/js/pages/shell.js"></script>
+
+  <div id="admin-drawer-backdrop" class="admin-drawer-backdrop" hidden></div>
+  <aside id="admin-detail-drawer" class="detail-drawer detail-drawer--overlay" aria-label="Bildirim detayı ve durum güncelleme" hidden></aside>
+
+  <script src="/assets/vendor/ol/ol.js" defer></script>
+  <script type="module" src="/assets/js/pages/admin-dashboard.js"></script>
 </body>
 </html>
