@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Erişim Engellendi (403) — Kampüs360</title>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="student-topbar-mount"></div>
+    <main id="main-content" class="page-main">
+      <section class="auth-card auth-centered" aria-labelledby="err-403-title">
+        <div class="alert alert-danger" role="alert" style="margin-bottom: var(--space-4);">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-shield"></use></svg>
+          <span>Bu sayfaya yalnızca yönetici yetkisine sahip kullanıcılar erişebilir (HTTP 403).</span>
+        </div>
+        <h1 id="err-403-title">Yetkisiz Erişim</h1>
+        <p class="text-sm text-muted">
+          Mevcut hesabınızla yönetim paneli ekranlarına erişim izniniz bulunmamaktadır.
+        </p>
+        <a class="btn btn-primary" href="/harita">Kampüs Haritasına Dön</a>
+      </section>
+    </main>
+    <div id="site-footer-mount"></div>
+  </div>
+  <script type="module" src="/assets/js/pages/shell.js"></script>
+</body>
+</html>

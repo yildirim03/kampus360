@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mekânsal Analiz Merkezi — Kampüs360</title>
+  <link rel="stylesheet" href="/assets/vendor/ol/ol.css">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/map.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
+  <div class="admin-shell">
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Yönetici yan menüsü"></aside>
+    <div id="admin-sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <div class="admin-workspace">
+      <header class="admin-topbar">
+        <div class="admin-topbar-left">
+          <button type="button" id="admin-menu-toggle" class="mobile-menu-btn" aria-label="Yönetici menüsünü aç" aria-expanded="false">
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-menu"></use></svg>
+          </button>
+          <h1 class="admin-topbar-title">Mekânsal Analiz Merkezi</h1>
+        </div>
+        <div class="admin-topbar-right">
+          <span class="scope-pill">Sentetik test verisi: Kapalı</span>
+          <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
+        </div>
+      </header>
+
+      <main id="main-content" class="admin-content">
+        <div class="analysis-workspace">
+          <aside class="analysis-panel" aria-label="Mekânsal analiz türleri">
+            <div>
+              <h2 style="font-size: var(--text-md);">Analiz Türü</h2>
+              <div class="analysis-option-list" role="radiogroup" aria-label="Analiz seçimi">
+                <label class="analysis-option"><input type="radio" name="analysis" value="heatmap" checked disabled><span>Isı haritası</span></label>
+                <label class="analysis-option"><input type="radio" name="analysis" value="grid" disabled><span>100 m yoğunluk ızgarası</span></label>
+                <label class="analysis-option"><input type="radio" name="analysis" value="buildings" disabled><span>Bina analizi</span></label>
+                <label class="analysis-option"><input type="radio" name="analysis" value="buffer" disabled><span>Tampon bölge (30 m / etkileşimli)</span></label>
+                <label class="analysis-option"><input type="radio" name="analysis" value="clusters" disabled><span>Benzer çiftler (≤ 30 m)</span></label>
+                <label class="analysis-option"><input type="radio" name="analysis" value="priority" disabled><span>Bakım önceliği</span></label>
+              </div>
+            </div>
+            <div class="alert alert-info" role="status">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+              <span>6 analiz ailesi ve sentetik veri kapsam uyumu Aşama 6.5'te etkinleştirilecektir.</span>
+            </div>
+          </aside>
+
+          <section class="map-stage card" style="padding:0; overflow:hidden;" aria-label="Mekânsal analiz haritası">
+            <div class="map-placeholder">
+              <div class="map-placeholder-box">
+                <svg class="icon" style="margin:0 auto var(--space-2); color: var(--color-primary);" aria-hidden="true">
+                  <use href="/assets/icons/sprite.svg#icon-layers"></use>
+                </svg>
+                <h2 style="font-size: var(--text-md);">CBS Analiz Haritası İskeleti (Aşama 6.1)</h2>
+                <p class="text-sm text-muted" style="margin:0;">
+                  GeoServer WMS/WFS proxy katmanları ve PostGIS metrik analizleri Aşama 6.5'te bu alana bağlanacaktır.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <div id="site-footer-mount"></div>
+    </div>
+  </div>
+  <script src="/assets/vendor/ol/ol.js" defer></script>
+  <script type="module" src="/assets/js/pages/shell.js"></script>
+</body>
+</html>

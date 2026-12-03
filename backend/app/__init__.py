@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from flask import Flask, Response, jsonify
+from flask import Flask, Response, jsonify, request
 
 from app.config import BaseConfig, TestingConfig
 from app.db import close_db
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
 from app.routes.campus import campus_bp
+from app.routes.frontend import _send_html_page, frontend_bp
 from app.routes.geoserver_proxy import geoserver_proxy_bp
 from app.routes.health import health_bp
 from app.routes.issues import issues_bp
@@ -42,6 +43,7 @@ def create_app(
     app.register_blueprint(issues_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(geoserver_proxy_bp)
+    app.register_blueprint(frontend_bp)
 
     @app.errorhandler(413)
     def _handle_payload_too_large(_err):
@@ -50,7 +52,9 @@ def create_app(
 
     @app.errorhandler(404)
     def _handle_not_found(_err):
-        return jsonify({"error": "İstenen uç nokta bulunamadı."}), 404
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "İstenen uç nokta bulunamadı."}), 404
+        return _send_html_page("not-found.html", status_code=404)
 
     @app.errorhandler(405)
     def _handle_method_not_allowed(_err):

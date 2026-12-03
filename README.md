@@ -48,6 +48,7 @@ Projenin tüm planlama, mimari, veri, test ve ilerleme belgeleri `docs/` klasör
 - [Proje Planı](docs/PROJE_PLANI.md) — Aşamalar, bağımlılıklar ve kabul kriterleri
 - [Gereksinimler](docs/GEREKSINIMLER.md) — MVP, isteğe bağlı ve gelecek sürüm kapsamı
 - [Sistem Mimarisi](docs/MIMARI.md) — Bileşen diyagramı, veritabanı, CBS ve güvenlik tasarımı
+- [UI/UX Tasarım Şartnamesi](docs/UI_UX_TASARIM.md) — Kurumsal mavi tasarım sistemi, bilgi mimarisi ve ekran kuralları
 - [REST API Dokümantasyonu](docs/API_DOKUMANTASYONU.md) — Kimlik doğrulama, sorun bildirimi, yönetici karar destek ve GeoServer proxy uç noktaları
 - [Mekânsal Analiz ve QGIS Rehberi](docs/MEKANSAL_ANALIZ_VE_QGIS_REHBERI.md) — PostGIS analizleri, öncelik modeli ve QGIS canlı sunum adımları
 - [Veri Kaynakları](docs/VERI_KAYNAKLARI.md) — Coğrafi veri kaynakları, kalite kontrol ve doğrulama durumu
@@ -59,7 +60,7 @@ Projenin tüm planlama, mimari, veri, test ve ilerleme belgeleri `docs/` klasör
 
 ## Mevcut Durum
 
-Proje **Aşama 1 (Proje Başlangıcı, Ortam Doğrulama ve Dokümantasyon)** aşamasındadır. Uygulama kodlamasına henüz başlanmamıştır; güncel ilerleme için [Proje Durumu](docs/PROJE_DURUMU.md) belgesine bakınız.
+Projenin **Aşama 1–5** (dokümantasyon, PostgreSQL/PostGIS şeması, SAÜ Esentepe coğrafi verileri ve QGIS projesi, PostGIS mekânsal analizler + GeoServer WMS/WFS/CQL servisleri, Flask REST API + kimlik doğrulama + güvenli fotoğraf yönetimi + salt okunur GeoServer proxy) ile **Aşama 6.1** (kurumsal mavi tasarım sistemi, yerel OpenLayers/Inter/Lucide varlıkları, 9 sayfa iskeleti ve Flask RBAC sayfa sunumu) bölümleri tamamlanmıştır. Güncel ilerleme ve açık takip maddeleri için [Proje Durumu](docs/PROJE_DURUMU.md) belgesine bakınız.
 
 ---
 

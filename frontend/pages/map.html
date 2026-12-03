@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kampüs Haritası — Kampüs360</title>
+  <link rel="stylesheet" href="/assets/vendor/ol/ol.css">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/map.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
+  <div class="app-shell">
+    <div id="student-topbar-mount"></div>
+
+    <div class="mobile-view-switch" role="group" aria-label="Harita ve liste görünümü geçişi">
+      <button type="button" class="btn btn-primary btn-sm" data-switch-view="map" aria-pressed="true">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map"></use></svg>
+        <span>Harita</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" data-switch-view="list" aria-pressed="false">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-list"></use></svg>
+        <span>Bildirim Listesi</span>
+      </button>
+    </div>
+
+    <main id="main-content" class="map-workspace" data-mobile-view="map">
+      <aside class="map-sidebar" aria-label="Kampüs bildirimleri listesi">
+        <div class="map-sidebar-header">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-2);">
+            <h1 style="font-size: var(--text-md); margin:0;">Kampüs Bildirimleri</h1>
+            <button type="button" class="btn btn-primary btn-sm" disabled>
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
+              <span>Sorun Bildir</span>
+            </button>
+          </div>
+          <div class="map-sidebar-filters">
+            <div class="map-filter-field">
+              <label for="map-filter-category">Kategori</label>
+              <select class="form-select" id="map-filter-category" disabled>
+                <option value="">Tümü</option>
+              </select>
+            </div>
+            <div class="map-filter-field">
+              <label for="map-filter-status">Durum</label>
+              <select class="form-select" id="map-filter-status" disabled>
+                <option value="">Tümü</option>
+                <option value="open">Yeni</option>
+                <option value="in_review">İnceleniyor</option>
+                <option value="planned">Planlandı</option>
+                <option value="resolved">Çözüldü</option>
+                <option value="rejected">Reddedildi</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-sidebar-body">
+          <div class="stage-note" role="status" style="margin-bottom: var(--space-2);">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+            <span>Aşama 6.1 iskeleti: Bildirim listesi ve filtreler Aşama 6.3'te bağlanacaktır.</span>
+          </div>
+          <div class="empty-state">
+            <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-clipboard-list"></use></svg>
+            <p class="empty-state-title">Canlı bildirimler Aşama 6.3'te yüklenecek</p>
+            <p class="text-xs" style="margin:0;">
+              Liste öğeleri, harita işaretçileri, detay çekmecesi ve 30 m benzer sorun uyarısı bir
+              sonraki harita entegrasyon aşamasında etkinleşecektir.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <section class="map-stage" aria-label="SAÜ Esentepe Kampüsü interaktif haritası">
+        <div class="map-floating-controls" role="group" aria-label="Harita kontrolleri">
+          <button type="button" class="map-ctrl-btn" title="Katmanlar (Aşama 6.3)" aria-label="Katmanlar" disabled>
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
+          </button>
+          <button type="button" class="map-ctrl-btn" title="Yakınlaştır (Aşama 6.3)" aria-label="Yakınlaştır" disabled>
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
+          </button>
+          <button type="button" class="map-ctrl-btn" title="Uzaklaştır (Aşama 6.3)" aria-label="Uzaklaştır" disabled>
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-minus"></use></svg>
+          </button>
+          <button type="button" class="map-ctrl-btn" title="Kampüse Odaklan (Aşama 6.3)" aria-label="Kampüse odaklan" disabled>
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-crosshair"></use></svg>
+          </button>
+        </div>
+
+        <div id="campus-map" class="map-placeholder">
+          <div class="map-placeholder-box">
+            <svg class="icon" style="margin:0 auto var(--space-2); color: var(--color-primary);" aria-hidden="true">
+              <use href="/assets/icons/sprite.svg#icon-map"></use>
+            </svg>
+            <h2 style="font-size: var(--text-md);">OpenLayers Harita Alanı (Aşama 6.1 İskeleti)</h2>
+            <p class="text-sm text-muted" style="margin-bottom: var(--space-3);">
+              Yerel OpenLayers v10.11.0 varlıkları CDN olmadan yüklenmiştir. Canlı kampüs sınır,
+              bina ve yol katmanları, katman paneli, ölçek çubuğu ve detay çekmecesi Aşama 6.3'te
+              etkinleştirilecektir.
+            </p>
+            <div class="badge-row" style="justify-content:center;">
+              <span class="status-badge status-badge--open">Yeni</span>
+              <span class="status-badge status-badge--in_review">İnceleniyor</span>
+              <span class="status-badge status-badge--planned">Planlandı</span>
+              <span class="status-badge status-badge--resolved">Çözüldü</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-bottom-bar">
+          <span class="map-legend-chip">SAÜ Esentepe Kampüsü · EPSG:3857 / EPSG:4326</span>
+          <span class="map-legend-chip">© OpenStreetMap contributors (ODbL 1.0)</span>
+        </div>
+      </section>
+    </main>
+
+    <div id="site-footer-mount"></div>
+  </div>
+  <script src="/assets/vendor/ol/ol.js" defer></script>
+  <script type="module" src="/assets/js/pages/shell.js"></script>
+</body>
+</html>

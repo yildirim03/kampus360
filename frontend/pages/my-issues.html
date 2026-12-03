@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bildirimlerim — Kampüs360</title>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
+  <div class="app-shell">
+    <div id="student-topbar-mount"></div>
+
+    <main id="main-content" class="page-main">
+      <div class="page-header">
+        <div>
+          <h1>Bildirimlerim</h1>
+          <p class="text-sm text-muted" style="margin:0;">
+            Oluşturduğunuz kampüs sorun bildirimlerini ve durum geçmişlerini buradan takip edebilirsiniz.
+          </p>
+        </div>
+        <a class="btn btn-primary" href="/harita">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
+          <span>Yeni Sorun Bildir</span>
+        </a>
+      </div>
+
+      <div class="filter-bar">
+        <div class="form-group" style="max-width: 240px;">
+          <label class="form-label" for="my-issues-status">Durum filtresi</label>
+          <select class="form-select" id="my-issues-status" disabled>
+            <option value="">Tümü</option>
+            <option value="open">Yeni</option>
+            <option value="in_review">İnceleniyor</option>
+            <option value="planned">Planlandı</option>
+            <option value="resolved">Çözüldü</option>
+            <option value="rejected">Reddedildi</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="empty-state">
+        <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-clipboard-list"></use></svg>
+        <p class="empty-state-title">Kişisel bildirim listesi Aşama 6.3'te bağlanacaktır</p>
+        <p class="text-sm" style="margin:0;">
+          Bu ekran yalnızca oturum açmış kullanıcının <code>/api/issues/mine</code> kayıtlarını ve
+          kronolojik durum geçmişini gösterecektir.
+        </p>
+      </div>
+    </main>
+
+    <div id="site-footer-mount"></div>
+  </div>
+  <script type="module" src="/assets/js/pages/shell.js"></script>
+</body>
+</html>

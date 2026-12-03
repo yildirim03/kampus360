@@ -175,3 +175,35 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - **`.venv/bin/ruff check`:** İlk koşumda 13 satır uzunluğu (`E501`) düzeltildi; son koşumda **0 hata (`All checks passed!`)**.
 - **GeoServer Manuel Görsel Kontrolü (Kullanıcı):** GeoServer Web arayüzünde 8 katmanın tamamının listelendiği; tampon bölge (`vw_issue_buffers_30m`), 100 m yoğunluk ızgarası (`vw_issue_density_grid`) ve bakım önceliği (`vw_issue_priority`) katmanlarının OpenLayers önizlemesinde başarıyla görüntülendiği kullanıcı tarafından doğrulandı.
 - Frontend geliştirmesine başlanmadı; yeni paket kurulmadı; onaysız commit/push yapılmadı.
+
+---
+
+## 2026-12-03 — Aşama 6.1: Tasarım Sistemi, Yerel Varlıklar, Ortak Bileşenler ve Sayfa İskeletleri
+
+### 1. Tasarım Analizi ve Kayıt Altına Alınan Teknik Riskler
+- `docs/UI_UX_TASARIM.md` şartnamesi mevcut mimari, PostGIS VIEW'ları ve REST API sözleşmeleriyle karşılaştırıldı.
+- **Açık Teknik Risk (R-08 — Aşama 6.5 Öncesi Zorunlu Çözüm):** Mevcut toplulaştırılmış SQL VIEW'lar (`vw_building_issue_stats`, `vw_issue_density_grid`) ve alt sorgu içeren görünümler (`vw_issue_priority.nearby_open_count`, `vw_issue_buffers_30m.cluster_size`) gerçek ve sentetik kayıtları birlikte hesaplamaktadır. Aşama 6.5'te tüm analizlerde sentetik veri tutarlılığını garanti edecek çözüm (mevcut SQL VIEW'lar şimdilik değiştirilmeden) ayrı onay ile planlanıp test edilecektir.
+- **İlgili Alt Aşamalara Kaydedilen İyileştirmeler:** `GET /api/issues` ve `GET /api/admin/issues` yanıtlarına geriye dönük uyumlu `total_count` alanı eklenmesi (Aşama 6.3/6.4); mevcut `gis/styles/*.sld` renkleri ile `UI_UX_TASARIM.md` §2.3/§5 önerileri arasındaki farkın karşılaştırmalı önizleme ile değerlendirilmesi (Aşama 6.3/6.5).
+
+### 2. Geliştirilen Bileşenler ve Yerel Statik Varlıklar
+- **TK-21 (CDN'siz Yerel Ön Yüz Varlıkları):** Resmî GitHub sürümlerinden edinildi ve `frontend/assets/vendor/LICENSES.md` içine kesin sürümleri, SHA-256 özetleri ve tam lisans metinleriyle kaydedildi:
+  - OpenLayers `v10.11.0` (`ol.js`, `ol.css` — BSD-2-Clause)
+  - Inter `v4.1` (`InterVariable.woff2` — SIL OFL 1.1, Türkçe latin-ext destekli)
+  - Lucide Icons `1.87.0` (38 seçili çizgisel ikon -> `frontend/assets/icons/sprite.svg`, ISC License)
+- **TK-22 (Tasarım Sistemi ve Kabuk):** Kurumsal mavi palet (`#142B49`, `#2563EB`, `#64748B`, `#E2E8F0`, `#F8FAFC`), 5 durum rozeti, sade/düz bileşenler ve 3 responsive kırılım (`>=1200px`, `768–1199px`, `<768px`) `frontend/assets/css/` (6 dosya) altında oluşturuldu.
+- **TK-23 (Çekirdek JS ve Sunucu Tarafı Sayfa RBAC'ı):** `frontend/assets/js/` (`core/constants.js`, `core/api.js`, `core/auth.js`, `components/ui.js`, `components/nav.js`, `pages/shell.js`) XSS'e karşı `textContent` tabanlı güvenli DOM yardımcılarıyla geliştirildi. `backend/app/routes/frontend.py` ile 9 sayfa yolu ve `/assets/` statik sunumu eklendi; `/bildirimlerim` oturum kontrolüyle (`302`), `/yonetim*` sayfaları sunucu tarafı `admin` rol kontrolüyle (`302` anonim / `403` öğrenci / `200` yönetici) korundu.
+- 9 semantik HTML5 sayfa iskeleti (`frontend/pages/*.html`) + `forbidden.html` / `not-found.html` sahte istatistik veya çalışıyormuş gibi gösterilen sahte işlev olmadan oluşturuldu.
+
+### 3. Doğrulama Sonuçları (Aşama 6.1)
+- **`.venv/bin/pytest`:** **33/33 PASSED** (28 mevcut backend testi + 5 yeni yetkili/yetkisiz/statik frontend testi).
+- **`.venv/bin/ruff check`:** **0 hata (`All checks passed!`)**.
+- **Canlı Sunucu ve Başlık Doğrulaması:** Flask yerel `127.0.0.1:5000` (IPv4) üzerinde başlatıldı; tüm herkese açık sayfalar, yerel CSS/JS/OpenLayers/Inter/SVG varlıkları `200 OK` ve güvenlik başlıklarıyla (`nosniff`, `SAMEORIGIN`, `Referrer-Policy`) doğrulandı.
+- Onaysız commit/push yapılmadı; Aşama 6.2'ye geçilmedi.
+
+### 4. Aşama 6.1 Görsel Revizyonu (Kullanıcı Tarayıcı İncelemesi Sonrası)
+- **Ana Sayfa (`home.html`):** Giriş formu ana sayfadan kaldırıldı; sol bölümde kısa başlık, özlü açıklama ve "Kampüs Haritasını Keşfet" birincil aksiyonu, sağ bölümde açıkça etiketli düz temsili kartografik SVG önizlemesi, alt bölümde ise "1. Konumu Seç", "2. Sorunu Bildir", "3. Çözümü Takip Et" üç adımı konumlandırıldı. Durum rozeti örnekleri ana sayfadan kaldırıldı.
+- **Giriş ve Kayıt (`login.html`, `register.html`):** İki bölümlü ortak kurumsal tasarım uygulandı (sol kurumsal lacivert `#142B49` marka ve tanıtım bölümü, sağ beyaz zemin üzerinde yumuşak `#CBD5E1` kenarlıklı `420 px` form alanı; mobilde sol bölüm gizlenir). Geçici aşama uyarıları sade `.stage-note` şeridine dönüştürüldü.
+- **Kampüs Haritası (`map.html`, `map.css`, `tokens.css`):** Masaüstü sol bildirim paneli genişliği `352 px` (`320–360 px` aralığı, tablette `320 px`) yapıldı; kategori ve durum filtrelerine kalıcı kısa etiket ve genişlik verilerek metin kesilmesi giderildi.
+- `docs/UI_UX_TASARIM.md` revizyon kararları ve `1920×1080` ana masaüstü inceleme ölçütüyle güncellendi.
+- Revizyon sonrası 33/33 `pytest`, 0 hata `ruff` ve canlı `http://127.0.0.1:5000` HTTP kontrolleri yeniden doğrulandı; commit/push yapılmadı.
+- **Onay ve Takip Kaydı:** Masaüstü tarayıcı tasarımı ve Aşama 6.1 teknik sonuçları kullanıcı tarafından onaylandı. `README.md` mevcut durum bilgisi güncellendi. Tamamlanmamış responsive tarayıcı kontrolleri (`1366×768`, tablet, `390 px`/`320 px` mobil) ile ana sayfadaki temsili kartografik SVG'nin Aşama 6.3'te gerçek kampüs verileriyle değiştirilmesi `docs/PROJE_DURUMU.md` takip listesine işlendi.

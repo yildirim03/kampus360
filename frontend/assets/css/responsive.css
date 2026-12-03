@@ -1,0 +1,166 @@
+/* Kampüs360 — Responsive Kırılımlar (>=1200px, 768–1199px, <768px) */
+
+@media (max-width: 1199px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-grid,
+  .analysis-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--admin-sidebar-width);
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.18s ease;
+  }
+
+  .admin-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background-color: rgba(15, 23, 42, 0.45);
+  }
+
+  .admin-topbar .mobile-menu-btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 960px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .home-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-split-page {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-brand-pane {
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-3);
+  }
+
+  .auth-brand-points,
+  .auth-brand-note {
+    display: none;
+  }
+
+  .map-workspace {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .auth-brand-pane {
+    display: none;
+  }
+
+  .auth-form-pane {
+    padding: var(--space-5) var(--space-4);
+    align-items: flex-start;
+  }
+
+  .home-main {
+    padding: var(--space-4) var(--space-3);
+    gap: var(--space-5);
+  }
+
+  .hero-title {
+    font-size: 1.625rem;
+  }
+
+  .topbar {
+    padding: 0 var(--space-3);
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--topbar-height);
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  .topbar .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .topbar-nav,
+  .topbar-actions {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .topbar.is-menu-open .topbar-nav,
+  .topbar.is-menu-open .topbar-actions {
+    display: flex;
+  }
+
+  .btn,
+  .nav-link,
+  .form-control,
+  .form-select {
+    min-height: 44px;
+  }
+
+  .page-main,
+  .admin-content {
+    padding: var(--space-3);
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-view-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .map-workspace {
+    grid-template-columns: 1fr;
+    min-height: calc(100vh - var(--topbar-height) - var(--footer-height));
+  }
+
+  .map-workspace[data-mobile-view="map"] .map-sidebar {
+    display: none;
+  }
+
+  .map-workspace[data-mobile-view="list"] .map-stage {
+    display: none;
+  }
+
+  .map-stage {
+    min-height: 62vh;
+  }
+
+  .site-footer {
+    padding: var(--space-3);
+  }
+}

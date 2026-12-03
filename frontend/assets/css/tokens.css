@@ -1,0 +1,97 @@
+/* Kampüs360 — Tasarım Sistemi Tokenları (Kurumsal Mavi Palet) */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/assets/vendor/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Onaylı kurumsal mavi ana palet */
+  --color-brand: #142B49;
+  --color-brand-hover: #1D3B63;
+  --color-brand-text: #F8FAFC;
+  --color-brand-muted: #CBD5E1;
+
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-primary-soft: #EFF6FF;
+
+  --color-muted: #64748B;
+  --color-border: #E2E8F0;
+  --color-background: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-text: #1E293B;
+  --color-focus: #2563EB;
+  --color-control-border: #CBD5E1;
+  --color-control-border-hover: #94A3B8;
+  --color-focus-ring: rgba(37, 99, 235, 0.16);
+
+  /* Sistem bildirim renkleri */
+  --color-danger: #B91C1C;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-border: #FCA5A5;
+  --color-warning: #92400E;
+  --color-warning-bg: #FEF3C7;
+  --color-warning-border: #FCD34D;
+  --color-success: #166534;
+  --color-success-bg: #DCFCE7;
+  --color-success-border: #86EFAC;
+  --color-info: #1D4ED8;
+  --color-info-bg: #DBEAFE;
+  --color-info-border: #93C5FD;
+
+  /* 5 bildirim durumu rozet tokenları (UI_UX_TASARIM.md §2.3) */
+  --status-open-accent: #2563EB;
+  --status-open-text: #1D4ED8;
+  --status-open-bg: #DBEAFE;
+
+  --status-in-review-accent: #F59E0B;
+  --status-in-review-text: #92400E;
+  --status-in-review-bg: #FEF3C7;
+
+  --status-planned-accent: #8B5CF6;
+  --status-planned-text: #6D28D9;
+  --status-planned-bg: #EDE9FE;
+
+  --status-resolved-accent: #10B981;
+  --status-resolved-text: #166534;
+  --status-resolved-bg: #DCFCE7;
+
+  --status-rejected-accent: #EF4444;
+  --status-rejected-text: #B91C1C;
+  --status-rejected-bg: #FEE2E2;
+
+  /* Tipografi */
+  --font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.8125rem;    /* 13px */
+  --text-base: 0.9375rem;  /* 15px */
+  --text-md: 1rem;         /* 16px */
+  --text-lg: 1.1875rem;    /* 19px */
+  --text-xl: 1.5rem;       /* 24px */
+  --text-2xl: 1.75rem;     /* 28px */
+
+  /* Boşluk ve köşe sistemi */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+
+  /* Yalnız yükseltilmiş yüzeyler için sade gölge */
+  --shadow-elevated: 0 4px 14px rgba(15, 23, 42, 0.08);
+
+  /* Sabit yerleşim ölçüleri */
+  --topbar-height: 60px;
+  --footer-height: 42px;
+  --admin-sidebar-width: 232px;
+  --list-panel-width: 352px;
+  --control-height: 40px;
+}

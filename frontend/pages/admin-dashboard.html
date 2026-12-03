@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yönetici Genel Bakış — Kampüs360</title>
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/responsive.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
+  <div class="admin-shell">
+    <aside id="admin-sidebar" class="admin-sidebar" aria-label="Yönetici yan menüsü"></aside>
+    <div id="admin-sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <div class="admin-workspace">
+      <header class="admin-topbar">
+        <div class="admin-topbar-left">
+          <button type="button" id="admin-menu-toggle" class="mobile-menu-btn" aria-label="Yönetici menüsünü aç" aria-expanded="false">
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-menu"></use></svg>
+          </button>
+          <h1 class="admin-topbar-title">Genel Bakış</h1>
+        </div>
+        <div class="admin-topbar-right">
+          <span class="scope-pill">Sentetik test verisi: Kapalı</span>
+          <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
+        </div>
+      </header>
+
+      <main id="main-content" class="admin-content">
+        <div class="alert alert-info" role="status" style="margin-bottom: var(--space-4);">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+          <span>Aşama 6.1 arayüz iskeleti: Gerçek veriler Aşama 6.4'te <code>/api/admin/stats</code> ve <code>/api/admin/priority</code> uç noktalarından yüklenecektir. Aşağıda sahte sayı kullanılmamıştır.</span>
+        </div>
+
+        <section class="kpi-grid" aria-label="Durum özeti kartları">
+          <div class="kpi-card"><div class="kpi-label">Toplam</div><div class="kpi-value">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Yeni</div><div class="kpi-value">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">İnceleniyor</div><div class="kpi-value">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Planlandı</div><div class="kpi-value">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Çözüldü</div><div class="kpi-value">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Reddedildi</div><div class="kpi-value">—</div></div>
+        </section>
+
+        <div class="dashboard-grid">
+          <section class="card" aria-labelledby="dash-map-title">
+            <div class="card-header">
+              <h2 id="dash-map-title" class="card-title">Kampüs Haritası Özeti</h2>
+              <a class="btn btn-secondary btn-sm" href="/yonetim/analiz">Analiz Merkezine Git</a>
+            </div>
+            <div class="empty-state">
+              <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map"></use></svg>
+              <p class="empty-state-title">Genel harita görünümü (Aşama 6.4)</p>
+              <p class="text-xs" style="margin:0;">Yerel OpenLayers + GeoServer katmanlarıyla bağlanacaktır.</p>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="dash-cat-title">
+            <div class="card-header">
+              <h2 id="dash-cat-title" class="card-title">Kategori Dağılımı</h2>
+            </div>
+            <div class="empty-state">
+              <svg class="icon" style="margin:0 auto;" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chart-column"></use></svg>
+              <p class="empty-state-title">HTML/CSS/SVG yatay çubuk grafik (Aşama 6.4)</p>
+              <p class="text-xs" style="margin:0;">Ek grafik kütüphanesi kullanılmadan <code>/api/admin/stats</code> verisinden çizilecektir.</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="card" aria-labelledby="dash-priority-title">
+          <div class="card-header">
+            <h2 id="dash-priority-title" class="card-title">Öncelikli Bakım Talepleri</h2>
+            <a class="btn btn-secondary btn-sm" href="/yonetim/oncelikler">Tüm Öncelikler</a>
+          </div>
+          <p class="text-xs text-muted">Akademik karar destek göstergesi; resmî bakım önceliği değildir.</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sıra</th>
+                  <th>Bildirim</th>
+                  <th>Kategori</th>
+                  <th>Bina</th>
+                  <th>Durum</th>
+                  <th>Skor</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td colspan="6" class="text-muted">Aşama 6.4'te <code>/api/admin/priority</code> yanıtıyla doldurulacaktır.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <div id="site-footer-mount"></div>
+    </div>
+  </div>
+  <script type="module" src="/assets/js/pages/shell.js"></script>
+</body>
+</html>
