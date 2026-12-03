@@ -136,9 +136,9 @@ Amaç, kullanıcıyı mümkün olan en kısa yoldan haritaya veya oturum açmaya
 │ Kampüs360                  Kampüs Haritası | Giriş | Kayıt   │
 ├───────────────────────────────┬──────────────────────────────┤
 │ Kampüs sorunlarını haritada   │  SAÜ Esentepe Kampüsü        │
-│ bildir, çözümü takip et.      │  [Temsili Kartografik SVG    │
-│                               │   Önizleme — Canlı harita    │
-│ Kısa proje açıklaması         │   Aşama 6.3'te]              │
+│ bildir, çözümü takip et.      │  [Gerçek Esentepe Kampüsü    │
+│                               │   OpenLayers/WFS Önizlemesi  │
+│ Kısa proje açıklaması         │   — Tam Haritayı Aç]         │
 │ [Kampüs Haritasını Keşfet]    │                              │
 ├───────────────────────────────┴──────────────────────────────┤
 │ 1. Konumu Seç     | 2. Sorunu Bildir    | 3. Çözümü Takip Et │
@@ -147,7 +147,7 @@ Amaç, kullanıcıyı mümkün olan en kısa yoldan haritaya veya oturum açmaya
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Ana sayfa (Aşama 6.1 revizyonu):** Giriş formu ana sayfada yer almaz; giriş ve kayıt kendi ekranlarında yapılır. Sol bölümde kısa başlık, özlü açıklama ve “Kampüs Haritasını Keşfet” ana eylemi; sağ bölümde açıkça etiketli temsili kartografik harita önizlemesi; alt bölümde “1. Konumu Seç”, “2. Sorunu Bildir”, “3. Çözümü Takip Et” üç adımı yer alır. Durum rozeti örnekleri ana sayfada değil gerçek bildirim ekranlarında gösterilir.
+- **Ana sayfa (Aşama 6.1 revizyonu + Aşama 6.3.1 canlı önizleme):** Giriş formu ana sayfada yer almaz; giriş ve kayıt kendi ekranlarında yapılır. Sol bölümde kısa başlık, özlü açıklama ve “Kampüs Haritasını Keşfet” ana eylemi; sağ bölümde `/api/campus/config` ve `/api/geoserver/wfs` üzerinden gerçek SAÜ Esentepe Kampüsü sınırı, binaları ve yollarını sahte işaretçi veya istatistik olmadan gösteren responsive OpenLayers harita önizlemesi ile “Tam Haritayı Aç” bağlantısı; alt bölümde “1. Konumu Seç”, “2. Sorunu Bildir”, “3. Çözümü Takip Et” üç adımı yer alır. Durum rozeti örnekleri ana sayfada değil gerçek bildirim ekranlarında gösterilir.
 - **Giriş ve kayıt (Aşama 6.1 revizyonu):** Ortak iki bölümlü modern düzen kullanılır; sol bölüm kurumsal lacivert (`#142B49`) zemin üzerinde marka kimliği ve kısa proje tanıtımı, sağ bölüm beyaz zemin üzerinde yumuşak kenarlıklı (`#CBD5E1`) ortalanmış form alanı içerir. Mobilde sol bölüm gizlenerek doğrudan form gösterilir.
 - Giriş: e-posta, parola, parola görünürlüğü kontrolü, giriş butonu.
 - Kayıt: ad-soyad, e-posta, parola; API'nin en az 8 karakter, harf ve rakam koşulu görünür biçimde belirtilir.
@@ -437,7 +437,9 @@ Gereksiz sayfa çoğaltma ve büyük tek JavaScript dosyasından kaçınılır. 
 | --- | --- | --- |
 | 6.1 | Tasarım tokenları, ortak bileşenler, öğrenci/yönetici sayfa iskeletleri ve statik sunum | Tarayıcıda görsel onay, yeni bağımlılıkların belirlenmesi |
 | 6.2 | Kayıt, giriş, çıkış, oturum, rol bazlı navigasyon | Geçerli/geçersiz giriş ve rol kontrolü |
-| 6.3 | Öğrenci haritası, katmanlar, liste, detay, 30 m uyarısı, bildirim ve destek akışı, Bildirimlerim | Gerçek API ve GeoServer ile uçtan uca deneme |
+| 6.3.1 | Canlı kampüs haritası, GeoServer WMS/WFS katmanları, katman paneli ve ana sayfa gerçek önizlemesi | Canlı harita, coğrafi örtüşme ve çevrimdışı dayanıklılık onayı (tamamlandı) |
+| 6.3.2 | Sorun bildirme, haritada konum seçimi, kampüs kontrolü ve 30 m benzer sorun uyarısı | Gerçek API ile konum/kategori doğrulama ve bildirim oluşturma |
+| 6.3.3 | Canlı bildirim listesi, filtreleme, detay, destekleme ve Bildirimlerim ekranı | Liste-harita senkronizasyonu, destekleme ve tarihçe |
 | 6.4 | Yönetici genel bakış ve bildirim yönetimi | Filtre/harita senkronizasyonu, güncelleme ve tarihçe |
 | 6.5 | Mekânsal analiz merkezi ve bakım öncelikleri | 6 analiz ailesi, lejant, metrik hesap ve veri kapsamı doğrulaması |
 | 6.6 | Responsive, erişilebilirlik, hata durumları ve entegrasyon kontrolleri | Masaüstü/mobil, regresyon ve görsel onay |

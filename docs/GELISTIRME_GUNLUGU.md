@@ -233,3 +233,30 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - **Canlı Sunucu HTTP Doğrulaması (`http://127.0.0.1:5000`):** `/`, `/giris`, `/kayit`, `/assets/js/pages/login.js`, `/assets/js/pages/register.js` (`200 OK`), `/bildirimlerim` ve `/yonetim` anonim erişimde `302 -> /giris`, `/api/auth/me` (`{"authenticated":false,"user":null}`).
 - **Kullanıcı Tarayıcı Doğrulaması ve Onay:** Masaüstü tarayıcı üzerinden kayıt, giriş, rol bazlı yönlendirme, oturum sürekliliği, öğrenci erişim kısıtlamaları, yönetici navigasyonu ve çıkış işlemleri manuel olarak doğrulanmış; Aşama 6.2 teknik sonuçları ve mevcut masaüstü tasarımı onaylanmıştır. Yerel veritabanında manuel oluşturulan geliştirme hesapları korunmakta olup kimlik bilgileri dokümantasyona veya Git geçmişine eklenmemiştir.
 - **Açık Bırakılan Kontroller:** Responsive genişlik kontrolleri (`1366×768`, tablet, `390 px`/`320 px` mobil), tarayıcı konsolu (DevTools) kontrolü ve diğer erişilebilirlik/ağ hata kontrolleri henüz gerçekleştirilmediği için `docs/PROJE_DURUMU.md` takip listesinde açık bırakılmıştır. `R-08`, `R-09` ve `R-10` teknik riskleri korunmuştur.
+
+
+---
+
+## 2026-12-03 — Aşama 6.3.1: Canlı Kampüs Haritası, Katman Yönetimi ve Ana Sayfa Gerçek Önizlemesi
+
+### 1. Teknik Kararlar ve Yapılan Çalışmalar
+- **TK-26 (Ortak OpenLayers Harita Mimarisi ve Eksen Sırası):**
+  - Yönetici genel bakış ve mekânsal analiz ekranlarında da yeniden kullanılmak üzere `frontend/assets/js/map/` altında `campus-config.js`, `geoserver-layers.js`, `campus-map.js` ve `layer-panel.js` modülleri oluşturuldu.
+  - Harita merkezi ve sınırı sabit koordinat yerine yalnızca `/api/campus/config` (`EPSG:4326` `[minLon, minLat, maxLon, maxLat]`) yanıtından alınıp `ol.proj.transformExtent(..., "EPSG:4326", "EPSG:3857")` ile dönüştürüldü.
+  - Bina etiketlerinin (`campus_buildings.sld`, `MaxScaleDenominator: 12000`) karo sınırlarında kesilmemesi için GeoServer WMS katmanları `ImageWMS` (`VERSION: "1.3.0"`, `CRS: "EPSG:3857"`, `ratio: 1`, `hidpi: false`) ile aynı kökenli `/api/geoserver/wms` proxy'si üzerinden bağlandı.
+- **TK-27 (Araç / Yaya Yolu Bağımsız CQL Katman Ayrımı ve SLD Uyumlu Lejant):**
+  - `campus_roads` tablosundaki tüm 164 kayıtta `highway_type` alanının eksiksiz (0 NULL) olduğu doğrulandı. `campus_roads.sld` ile birebir uyumlu CQL filtreleriyle **Araç Yolları** (`highway_type NOT IN ('footway','pedestrian','path','steps','cycleway')`) ve **Yaya Yolları** (`highway_type IN ('footway','pedestrian','path','steps','cycleway')`) iki bağımsız katman olarak ayrıldı.
+  - Mevcut `gis/styles/*.sld` dosyaları onaysız değiştirilmedi (`R-10` korundu); katman paneli ve harita lejantı canlı SLD renkleriyle (`#DC2626`, `#3B82F6`/`#1E3A8A`, `#D97706`, `#059669`) birebir eşleştirildi. İsimsiz 138 binaya uydurma isim verilmedi; sonraki alt aşama için boş `issuesOverlay` vektör katmanı hazırlandı ve katman panelinde henüz aktif olmadığı açıkça belirtildi.
+- **TK-28 (Ana Sayfa Gerçek Esentepe Önizlemesi ve Çevrimdışı Dayanıklılık):**
+  - `frontend/pages/home.html` içindeki Aşama 6.1 temsili SVG çizimi kaldırıldı; `frontend/assets/js/pages/home.js` ile `/api/campus/config` + `/api/geoserver/wfs` (`vw_campus_boundary`, `campus_roads`, `campus_buildings`) üzerinden gerçek Esentepe Kampüsü geometrilerini sahte işaretçi/istatistik olmadan çizen responsive OpenLayers önizlemesi eklendi.
+  - `/harita` üzerinde harici OSM karoları yüklenemediğinde (internet kesintisi) uygulamanın bozulmaması, uyarı bandı göstererek yerel GeoServer kampüs katmanlarıyla çalışmaya devam etmesi sağlandı.
+
+### 2. Doğrulama Sonuçları (Aşama 6.3.1)
+- **`.venv/bin/pytest -v`:** **39/39 PASSED** (önceki 37 test + 2 yeni Aşama 6.3.1 testi: gerçek ana sayfa/harita varlık & güvenlik kontrolleri + canlı GeoServer WFS coğrafi örtüşme ve WMS 1.3.0 CQL PNG doğrulaması).
+- **`.venv/bin/ruff check backend tests scripts/create_admin.py`:** **0 hata (`All checks passed!`)**.
+- **Headless Chrome CDP Canlı Tarayıcı ve Responsive Doğrulaması (`http://127.0.0.1:5000`):**
+  - `/harita` (`1920×1080`, `1366×768`, `900×1024`, `390×844`) ve `/` (`1920×1080`, `390×844`): **0 konsol hatası, 0 JS istisnası, yatay taşma yok (`scrollWidth === innerWidth`)**.
+  - Ağ doğrulaması: `/api/campus/config`, 4 bağımsız `/api/geoserver/wms` katmanı (`/harita`) ve 3 `/api/geoserver/wfs` GeoJSON katmanı (`/`) `200 OK`; harita üzerinde GeoServer katmanlarının OSM altlığıyla birebir coğrafi örtüştüğü ekran görüntüleriyle teyit edildi.
+  - Katman paneli etkileşimi (`pedestrianRoads` bağımsız gizleme/gösterme, `vehicleRoads` etkilenmeden açık), mobil Harita/Liste geçişi ve `*openstreetmap.org*` engelli çevrimdışı senaryoda uyarı şeridi + 4 yerel WMS katmanının kesintisiz çalışması doğrulandı.
+- **Kullanıcı Tarayıcı Doğrulaması ve Onay (14 Manuel Kontrol):** Ana sayfada gerçek kampüs haritasının görüntülenmesi, Tam Haritayı Aç bağlantısı, kampüsün ilk açılışta haritaya tamamen sığması, yakınlaştırma/uzaklaştırma, harita sürükleme, kampüse yeniden odaklanma, katman paneli aç/kapa, kampüs sınırı / bina / araç yolları / yaya yolları bağımsız yönetimi, OSM altlığı kapatıldığında yerel katmanların korunması, yakınlaştırıldığında mevcut bina isimlerinin görünmesi ve dinamik ölçek çubuğu kullanıcı tarafından manuel olarak doğrulandı ve Aşama 6.3.1 onaylandı.
+- **SLD ve Açık Kontroller Kaydı:** Mevcut SLD stilleri şimdilik korunmuştur (`R-10`); sorun bildirimleri katmanı eklendikten sonra harita okunabilirliği ve renk yoğunluğu tekrar değerlendirilecektir. Ekran bazlı tamamlanan ve henüz yapılmayan responsive/erişilebilirlik kontrolleri (`320 px` dar mobil, `/giris`/`/kayit`/`/bildirimlerim`/`/yonetim*` responsive ve konsol kontrolleri) `docs/PROJE_DURUMU.md` tablosunda açık bırakılmış, `R-08`, `R-09` ve `R-10` riskleri korunmuştur.

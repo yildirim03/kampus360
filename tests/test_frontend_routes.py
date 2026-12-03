@@ -1,9 +1,11 @@
-"""Aşama 6.1–6.2 — Frontend sayfa yolları, kimlik doğrulama akışları ve RBAC testleri."""
+"""Aşama 6.1–6.3.1 — Frontend sayfa yolları, kimlik doğrulama, RBAC ve canlı harita testleri."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Generator
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 from flask import Flask
@@ -32,7 +34,13 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/core/auth.js",
     "/assets/js/components/ui.js",
     "/assets/js/components/nav.js",
+    "/assets/js/map/campus-config.js",
+    "/assets/js/map/geoserver-layers.js",
+    "/assets/js/map/campus-map.js",
+    "/assets/js/map/layer-panel.js",
     "/assets/js/pages/shell.js",
+    "/assets/js/pages/home.js",
+    "/assets/js/pages/map.js",
     "/assets/js/pages/login.js",
     "/assets/js/pages/register.js",
     "/assets/icons/sprite.svg",
@@ -307,3 +315,146 @@ def test_frontend_js_security_invariants() -> None:
         code_only = "\n".join(code_lines)
         for token in forbidden_tokens:
             assert token not in code_only, f"Yasaklı kullanım ({token}): {path.name}"
+
+
+def test_stage631_map_and_home_pages_live_assets_and_no_fake_svg(client: FlaskClient) -> None:
+    """Ana sayfa gerçek harita önizlemesine, /harita canlı OpenLayers kontrollerine sahip olmalı."""
+    home_html = client.get("/").get_data(as_text=True)
+    assert 'id="home-campus-preview"' in home_html
+    assert "/assets/vendor/ol/ol.js" in home_html
+    assert "/assets/js/pages/home.js" in home_html
+    assert "Temsili Kartografik Önizleme" not in home_html
+    assert "<polygon" not in home_html
+
+    map_html = client.get("/harita").get_data(as_text=True)
+    for marker in (
+        'id="campus-map"',
+        'id="map-layer-panel"',
+        'id="btn-map-layers"',
+        'id="btn-map-zoom-in"',
+        'id="btn-map-zoom-out"',
+        'id="btn-map-reset"',
+        'id="map-scale-target"',
+        'id="map-legend"',
+        "/assets/js/pages/map.js",
+        "© OpenStreetMap contributors",
+    ):
+        assert marker in map_html, f"Eksik harita öğesi: {marker}"
+    assert "Aşama 6.1" not in map_html
+    # Harita araç butonları etkin olmalı
+    assert 'id="btn-map-layers" class="map-ctrl-btn" title="Katmanlar"' in map_html
+    assert 'id="btn-map-reset" class="map-ctrl-btn" title="Kampüse Odaklan"' in map_html
+
+    # Harita JS dosyalarında GeoServer adresi/parolası veya sabit SAÜ koordinatı olmamalı
+    js_root = Path(PROJECT_ROOT) / "frontend" / "assets" / "js"
+    for rel in (
+        "map/campus-config.js",
+        "map/geoserver-layers.js",
+        "map/campus-map.js",
+        "map/layer-panel.js",
+        "pages/map.js",
+        "pages/home.js",
+    ):
+        text = (js_root / rel).read_text(encoding="utf-8")
+        assert ":8080" not in text
+        assert "GEOSERVER_ADMIN" not in text
+        assert "40.742" not in text
+        assert "30.331" not in text
+
+
+def _lonlat_to_epsg3857(lon: float, lat: float) -> tuple[float, float]:
+    r = 6378137.0
+    x = math.radians(lon) * r
+    y = math.log(math.tan(math.pi / 4.0 + math.radians(lat) / 2.0)) * r
+    return x, y
+
+
+def _iter_coords(geom: dict) -> Generator[tuple[float, float], None, None]:
+    coords = geom.get("coordinates")
+
+    def walk(node: object) -> Generator[tuple[float, float], None, None]:
+        if isinstance(node, list) and len(node) >= 2 and isinstance(node[0], (int, float)):
+            yield float(node[0]), float(node[1])
+        elif isinstance(node, list):
+            for child in node:
+                yield from walk(child)
+
+    yield from walk(coords)
+
+
+def test_stage631_live_geoserver_layers_cql_and_geographic_alignment(
+    client: FlaskClient,
+) -> None:
+    """Canlı GeoServer WMS/WFS katmanları, araç/yaya CQL ayrımı ve coğrafi örtüşme doğrulaması."""
+    cfg_resp = client.get("/api/campus/config")
+    assert cfg_resp.status_code == 200
+    campus = cfg_resp.get_json()["campus"]
+    min_lon, min_lat, max_lon, max_lat = campus["bbox"]
+    assert 30.0 < min_lon < max_lon < 31.0
+    assert 40.0 < min_lat < max_lat < 41.0
+
+    # 1) WFS katmanları gerçek geometri döndürmeli ve kampüs sınırıyla coğrafi örtüşmeli
+    expected_counts = {
+        "vw_campus_boundary": (1, 1),
+        "campus_buildings": (180, 190),
+        "campus_roads": (160, 170),
+    }
+    for layer, (lo, hi) in expected_counts.items():
+        qs = urlencode(
+            {
+                "service": "WFS",
+                "version": "1.0.0",
+                "request": "GetFeature",
+                "typeName": f"kampus360:{layer}",
+                "outputFormat": "application/json",
+                "srsName": "EPSG:4326",
+            }
+        )
+        resp = client.get(f"/api/geoserver/wfs?{qs}")
+        assert resp.status_code == 200, f"WFS başarısız: {layer}"
+        fc = resp.get_json()
+        assert fc["type"] == "FeatureCollection"
+        feats = fc["features"]
+        assert lo <= len(feats) <= hi, f"Beklenmeyen özellik sayısı ({layer}): {len(feats)}"
+
+        # Tüm koordinatların Esentepe kampüs çerçevesi etrafında olduğunu doğrula (eksen sırası!)
+        tol = 0.015
+        for feat in feats[:25]:
+            for lon, lat in _iter_coords(feat["geometry"]):
+                assert (min_lon - tol) <= lon <= (max_lon + tol), f"Bozuk boylam: {lon}"
+                assert (min_lat - tol) <= lat <= (max_lat + tol), f"Bozuk enlem: {lat}"
+
+    # 2) WMS 1.3.0 (CRS=EPSG:3857) + araç/yaya CQL filtreli katmanlar geçerli PNG dönmeli
+    x1, y1 = _lonlat_to_epsg3857(min_lon, min_lat)
+    x2, y2 = _lonlat_to_epsg3857(max_lon, max_lat)
+    bbox_3857 = f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}"
+
+    ped_cql = "highway_type IN ('footway','pedestrian','path','steps','cycleway')"
+    veh_cql = "highway_type NOT IN ('footway','pedestrian','path','steps','cycleway')"
+
+    for layers, cql in (
+        ("kampus360:vw_campus_boundary", None),
+        ("kampus360:campus_buildings", None),
+        ("kampus360:campus_roads", veh_cql),
+        ("kampus360:campus_roads", ped_cql),
+    ):
+        params = {
+            "SERVICE": "WMS",
+            "VERSION": "1.3.0",
+            "REQUEST": "GetMap",
+            "LAYERS": layers,
+            "STYLES": "",
+            "FORMAT": "image/png",
+            "TRANSPARENT": "true",
+            "CRS": "EPSG:3857",
+            "BBOX": bbox_3857,
+            "WIDTH": "512",
+            "HEIGHT": "384",
+        }
+        if cql:
+            params["CQL_FILTER"] = cql
+        resp = client.get(f"/api/geoserver/wms?{urlencode(params)}")
+        assert resp.status_code == 200, f"WMS 1.3.0 başarısız: {layers} ({cql})"
+        assert resp.content_type.startswith("image/png")
+        assert resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+        assert len(resp.data) > 500

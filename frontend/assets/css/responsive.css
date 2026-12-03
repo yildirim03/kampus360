@@ -173,7 +173,7 @@
 
   .map-workspace {
     grid-template-columns: 1fr;
-    min-height: calc(100vh - var(--topbar-height) - var(--footer-height));
+    min-height: calc(100vh - var(--topbar-height) - var(--footer-height) - 56px);
   }
 
   .map-workspace[data-mobile-view="map"] .map-sidebar {
@@ -186,6 +186,47 @@
 
   .map-stage {
     min-height: 62vh;
+  }
+
+  .map-ctrl-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .map-floating-controls {
+    top: var(--space-3);
+    right: var(--space-3);
+  }
+
+  .layer-panel {
+    top: var(--space-3);
+    right: 64px;
+    left: var(--space-3);
+    width: auto;
+    max-width: none;
+  }
+
+  .map-status-stack {
+    top: var(--space-3);
+    left: var(--space-3);
+    right: 64px;
+  }
+
+  .map-bottom-bar {
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-2);
+    align-items: center;
+  }
+
+  .map-bottom-bar #map-legend {
+    display: none;
+  }
+
+  .map-legend-chip {
+    gap: var(--space-2);
+    padding: 4px 8px;
+    font-size: 0.7rem;
   }
 
   .site-footer {
