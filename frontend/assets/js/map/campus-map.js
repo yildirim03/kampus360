@@ -184,10 +184,13 @@ export function createCampusMap({
     map.addLayer(layer);
   };
 
+  const prefersReducedMotion = () =>
+    Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
   const zoomBy = (delta) => {
     const current = view.getZoom();
     if (typeof current !== "number") return;
-    view.animate({ zoom: current + delta, duration: 180 });
+    view.animate({ zoom: current + delta, duration: prefersReducedMotion() ? 0 : 180 });
   };
 
   return {

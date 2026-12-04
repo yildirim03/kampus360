@@ -54,6 +54,7 @@ function normalizeAdminIssueForLayer(item) {
     id: item.id,
     title: item.title,
     status: item.status,
+    is_synthetic: Boolean(item.is_synthetic),
     location: item.location,
     category: {
       code: item.category_code || "",

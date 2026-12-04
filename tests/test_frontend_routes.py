@@ -45,6 +45,7 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/map/location-picker.js",
     "/assets/js/map/issue-report.js",
     "/assets/js/map/issues-layer.js",
+    "/assets/js/map/overlap-picker.js",
     "/assets/js/map/analysis-layers.js",
     "/assets/js/pages/shell.js",
     "/assets/js/pages/home.js",
@@ -1537,3 +1538,82 @@ def test_stage653_admin_priority_markup_dashboard_and_deterministic_api(
                 with conn.cursor() as cur:
                     cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
                     conn.commit()
+
+
+def test_stage66_overlap_picker_accessibility_and_ui_consistency(
+    app: Flask, frontend_users: None
+) -> None:
+    """Aşama 6.6: 9 sayfa erişilebilirlik/başlık/ikon bütünlüğü, örtüşme seçici ve kontrast."""
+    import re
+
+    sprite_text = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "icons" / "sprite.svg"
+    ).read_text(encoding="utf-8")
+    defined_icons = set(re.findall(r'id="(icon-[a-z0-9-]+)"', sprite_text))
+    assert len(defined_icons) >= 20
+
+    adm = app.test_client()
+    assert (
+        adm.post(
+            "/api/auth/login",
+            json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+        ).status_code
+        == 200
+    )
+
+    all_pages = (*PUBLIC_PAGES, "/bildirimlerim", *ADMIN_PAGES)
+    for path in all_pages:
+        resp = adm.get(path)
+        assert resp.status_code == 200, f"Sayfa yüklenemedi: {path}"
+        html = resp.get_data(as_text=True)
+        assert '<html lang="tr">' in html, f"lang=tr eksik: {path}"
+        assert 'href="#main-content"' in html, f"skip-link eksik: {path}"
+        assert 'id="main-content"' in html, f"main-content hedefi eksik: {path}"
+        assert "Aşama 6." not in html, f"Eski aşama yer tutucusu kaldı: {path}"
+
+        # H1 tek olmalı ve H2'den önce gelmeli
+        h1_matches = list(re.finditer(r"<h1\b", html))
+        assert len(h1_matches) == 1, f"H1 sayısı 1 olmalı ({path}): {len(h1_matches)}"
+        h2_match = re.search(r"<h2\b", html)
+        if h2_match:
+            assert h1_matches[0].start() < h2_match.start(), f"H1, H2'den önce gelmeli: {path}"
+
+        # Tüm SVG sprite ikon referansları sprite.svg içinde mevcut olmalı
+        used_icons = set(re.findall(r"sprite\.svg#(icon-[a-z0-9-]+)", html))
+        missing_icons = used_icons - defined_icons
+        assert not missing_icons, f"Eksik SVG sprite ikonu ({path}): {missing_icons}"
+
+    # Örtüşen işaretçi seçicisi ve harita entegrasyonları
+    picker_js = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "map" / "overlap-picker.js"
+    ).read_text(encoding="utf-8")
+    for token in ('role: "dialog"', "ArrowDown", "ArrowUp", "Escape", "map-overlap-picker"):
+        assert token in picker_js
+
+    issues_js = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "map" / "issues-layer.js"
+    ).read_text(encoding="utf-8")
+    assert "createOverlapPicker" in issues_js
+    assert "prefers-reduced-motion" in issues_js
+
+    analysis_js = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "map" / "analysis-layers.js"
+    ).read_text(encoding="utf-8")
+    assert "createOverlapPicker" in analysis_js
+    assert "declutter: true" in analysis_js
+
+    # WCAG AA kontrast tokenları ve reduced-motion desteği
+    tokens_css = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "css" / "tokens.css"
+    ).read_text(encoding="utf-8")
+    assert "--color-muted: #526277;" in tokens_css
+    assert "--color-control-border: #8292A7;" in tokens_css
+    assert "--radius-pill: 999px;" in tokens_css
+
+    base_css = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "css" / "base.css"
+    ).read_text(encoding="utf-8")
+    assert "prefers-reduced-motion: reduce" in base_css
+
+    prio_html = adm.get("/yonetim/oncelikler").get_data(as_text=True)
+    assert "priority-sort-group" in prio_html

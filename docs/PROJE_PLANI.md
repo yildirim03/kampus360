@@ -136,7 +136,8 @@ Kampüs360, bireysel olarak geliştirilebilir, her aşamada test edilebilir, aka
   - **Aşama 6.5 Alt Kırılımı:**
     - `6.5.1` *(Tamamlandı — `b2c8f52`)*: Mekânsal analiz altyapısı, `005` migration ile R-08 sentetik veri tutarlılığı çözümü ve yönetici analiz API'leri (`points`, `density-grid`, `building-stats`, `buffers`, güncellenen `priority`/`clusters`/`buffer-analysis`/`issues`).
     - `6.5.2` *(Tamamlandı — `741900b`)*: İnteraktif Mekânsal Analiz Merkezi (`/yonetim/analiz` — 6 analiz ailesi, etkileşimli metrik tampon, kapsam senkronizasyonu) ve R-10 `issue_buffers_30m.sld` renk uyumu.
-    - `6.5.3` *(Tamamlandı ve Onaylandı)*: Bakım Öncelikleri ve Karar Destek Sistemi (`/yonetim/oncelikler`, `/yonetim` ilk 5 öncelikli talep bölümü ve `/yonetim/analiz?analysis=priority&issue_id=...` odaklama entegrasyonu).
+    - `6.5.3` *(Tamamlandı — `7d914b6`)*: Bakım Öncelikleri ve Karar Destek Sistemi (`/yonetim/oncelikler`, `/yonetim` ilk 5 öncelikli talep bölümü ve `/yonetim/analiz?analysis=priority&issue_id=...` odaklama entegrasyonu).
+    - `6.6` *(Tamamlandı ve Onaylandı)*: Örtüşen işaretçi seçicisi, harita etiket okunabilirliği, analiz paneli ergonomisi, `#prio-f-sort` düzeltmesi, ortak sabit yönetici paneli yerleşim mimarisi (`100vh`/`100dvh` sabit sol menü + sabit üst çubuk + bağımsız sağ kaydırma), 9×5 responsive doğrulama ve WCAG AA kontrast/klavye/odak iyileştirmeleri.
   - Akademik sorumluluk/pilot proje uyarısının arayüz altbilgisinde açıkça yer alması.
 - **Teslimatlar:** Responsive, sade, erişilebilir Türkçe Web CBS arayüzü.
 - **Kabul Kriterleri:**

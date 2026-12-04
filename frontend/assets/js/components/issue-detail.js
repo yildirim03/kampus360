@@ -143,6 +143,7 @@ export function createIssueDetailPanel({
         retryBtn,
       ])
     );
+    retryBtn.focus();
   };
 
   const renderIssue = (issue, { statusSuccessMessage = "" } = {}) => {
@@ -662,6 +663,8 @@ export function createIssueDetailPanel({
 
     if (triggerEl) {
       lastTriggerEl = triggerEl;
+    } else if (!lastTriggerEl && document.activeElement instanceof HTMLElement) {
+      lastTriggerEl = document.activeElement;
     }
 
     if (detailController) {

@@ -376,6 +376,12 @@ export function mountAdminSidebar(sidebarEl, backdropEl, toggleBtn, session) {
       sidebarEl.classList.toggle("is-open", opening);
       if (backdropEl) backdropEl.classList.toggle("is-open", opening);
       toggleBtn.setAttribute("aria-expanded", String(opening));
+      if (opening) {
+        const firstLink = sidebarEl.querySelector("a, button");
+        if (firstLink && typeof firstLink.focus === "function") {
+          firstLink.focus();
+        }
+      }
     });
   }
 

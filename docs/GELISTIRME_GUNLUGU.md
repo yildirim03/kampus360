@@ -445,3 +445,31 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - Kullanıcı Bakım Öncelikleri ve Karar Destek Sistemi ekranını tarayıcı üzerinde inceleyerek sentetik veri kapsamı, skor hesaplama açıklaması, öncelik kartlarıyla filtreleme, haritada odaklanma, bildirim detay çekmecesi ve yönetici genel bakışındaki öncelikli bakım talepleri bölümü için **6 son manuel kontrolü** tamamladı ve mevcut tasarımı ile işlevleri onayladı.
   - `R-08`, `R-09` ve `R-10` risklerinin kapanışı korundu; Bakım Öncelikleri ekranındaki sıralama seçim kutusu (`#prio-f-sort`) metin kesilmesi sorunu mevcut erişilebilirlik, mobil/dokunmatik kullanım, örtüşen işaretçiler, analiz paneli ergonomisi, etiket çakışması ve teslim öncesi geliştirme verisi hijyeni takipleriyle birlikte Aşama 6.6 takip listesine işlendi.
   - Kapanış doğrulaması: **55/55 `pytest`**, `ruff check` **0 hata**, `verify_geoserver.py` **8/8 katman**; geliştirme veritabanı, fotoğraf ve yerel yedekler korundu; Aşama 6.6'ya geçilmeden WSL Git üzerinden yerel commit alındı.
+
+
+---
+
+### 2026-12-04 — Aşama 6.6: Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri
+- **Örtüşen İşaretçilerin Seçilebilirliği (`frontend/assets/js/map/overlap-picker.js`):**
+  - Öğrenci (`/harita`), yönetici genel bakış (`/yonetim`) ve mekânsal analiz (`/yonetim/analiz`: `priority`, `buffer_preset`, `buffer_interactive_issue`, `clusters`) haritalarında aynı koordinattaki veya piksel yakınlığındaki (`<= 18 px`) birden fazla işaretçiye tıklandığında erişilebilir, klavye (`ArrowDown`/`ArrowUp`/`Escape`) ve dokunmatik (`44 px`) uyumlu seçim listesi açılır; tek kayıtta doğrudan detay açma korunur; gerçek geometriler ve PostGIS hesapları değiştirilmez.
+  - Ekran yakınlığı sayısal rozetinin PostGIS 30 m benzerlik analizinden ayrı olduğu arayüzde açıkça belirtildi; konum seçimi ve etkileşimli tampon merkezi seçimiyle çakışma oluşturulmadı.
+- **Etiket Okunabilirliği, Analiz Paneli Ergonomisi ve Genel Tutarlılık:**
+  - `clusters` vektör katmanında `declutter: true` etkinleştirildi; mesafe etiketleri seçili çiftte yüksek kontrastlı beyaz kutu/kenarlıkla her zaman, seçili olmayan çiftlerde yalnızca yüksek yakınlaştırmada (`resolution <= 1.0`) gösterildi (WMS raster bina etiketleriyle çakışma yönetimindeki teknik sınır korundu).
+  - `/yonetim/analiz` sol panelinde analiz açıklaması açılır/kapanır `<details>` içine alındı, **Seçili Nesne** kartı özetin üstüne taşındı ve nesne seçildiğinde görünür alana otomatik kaydırma eklendi.
+  - `/yonetim/oncelikler` sıralama seçim kutusundaki (`#prio-f-sort`) metin kesilmesi giderildi; uzun bildirim başlıklarında kelime ortasından kırılma engellendi.
+- **Erişilebilirlik ve WCAG AA Kontrast Ölçümleri:**
+  - `tokens.css` güncellendi (`--color-muted: #526277`, `--color-control-border: #8292A7`, `--radius-pill: 999px`). Gerçek Chrome DOM kontrast ölçümleri: normal metin `13.98:1`, ikincil metin `6.23:1`, birincil buton `5.17:1`, uyarı kutusu `6.37:1`, durum rozeti `5.49:1`, öncelik rozeti `4.88:1`, form kontrol kenarlığı `3.17:1`.
+  - `login.html` ve `register.html` başlık sırası (`<h1>` ilk başlık) düzeltildi; `issue-detail.js` ve `nav.js` odak/Escape dönüşleri, mobilde `44×44 px` dokunmatik hedefler ve OpenLayers `prefers-reduced-motion` desteği tamamlandı.
+- **Doğrulama Sonuçları:**
+  - `pytest` (`test_stage66_overlap_picker_accessibility_and_ui_consistency` eklendi): **56/56 PASSED**.
+  - `ruff check`: **0 hata**, `scripts/verify_geoserver.py`: **8/8 katman**.
+  - İzole `kampus360_test` üzerinde Headless Chrome CDP: **9 sayfa × 5 çözünürlük = 45 görünümde 0 yatay taşma**, **0 etiketlenmemiş buton/girdi**, **0 konsol/JS hatası**, CDP `Accessibility.getFullAXTree` (`106` düğüm örneklemi), zoom `19.5` aynı koordinatlı örtüşme seçimi testi geçti. Gerçek fiziksel cihaz ve NVDA/ekran okuyucu kontrolleri manuel kullanıcı doğrulamasına açık bırakıldı; 4 manuel geliştirme bildiriminin veri hijyeni Aşama 7'ye bırakıldı.
+- **2026-12-04 — Aşama 6.6 Yönetici Paneli Yerleşim Revizyonu (Sabit Sol Menü + Sabit Üst Çubuk + Bağımsız Kaydırma):**
+  - Ortak CSS üzerinden (`frontend/assets/css/layout.css`, `frontend/assets/css/responsive.css`, `frontend/assets/css/map.css`) dört yönetici ekranında (`/yonetim`, `/yonetim/bildirimler`, `/yonetim/analiz`, `/yonetim/oncelikler`) `.admin-shell` yüksekliği `100vh`/`100dvh` ile sınırlandı ve `html:has(.admin-shell)` / `body:has(.admin-shell)` ile dış kaydırma engellenerek çift scrollbar önlendi.
+  - `.admin-sidebar` ekran boyunca sabitlenirken `.admin-nav` kısa ekranlarda bağımsız kaydırılabilir kılındı (`min-height: 0; overflow-y: auto;`); `Kampüs Haritası` ve `Çıkış Yap` düğmeleri en altta sürekli erişilebilir hâle getirildi.
+  - `.admin-topbar` `position: sticky; top: 0; z-index: 40;` ile üstte sabitlendi; `.admin-workspace` bağımsız tek dikey kaydırma konteyneri olarak `.admin-content` ve `.site-footer` altbilgisini birlikte kaydıracak şekilde düzenlendi; öğrenci sayfaları etkilenmedi.
+  - İzole `kampus360_test` üzerinde Headless Chrome CDP ile 4 yönetici sayfası × 5 çözünürlük (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` = 20 kontrol) + kısa ekran (`1366×380`) + mobil hamburger/Escape/odak testi doğrulandı: en aşağı kaydırmada `topbarTopAfter === 0`, `sidebarTopAfter === 0`, `outerVerticalScroll === false`, `horizontalOverflow === false`, `0` konsol hatası; `56/56 pytest`, `ruff check` `0` hata ve GeoServer `8/8` geçti.
+- **2026-12-04 — Aşama 6.6 Kapanış ve Kullanıcı Onayı:**
+  - Kullanıcı Aşama 6.6 kapsamında yapılan tüm iyileştirmeleri ve yönetici paneli sabit sol menü + sabit üst çubuk + bağımsız sağ içerik kaydırma yerleşim revizyonunu onayladı; **Aşama 6 (6.1–6.6)** bütünüyle tamamlandı ve onaylandı.
+  - `R-08`, `R-09` ve `R-10` risklerinin kapanışı korundu; yapılmayan fiziksel dokunmatik mobil cihaz ve manuel ekran okuyucu (NVDA / VoiceOver) kontrolleri açık tutuldu (tam WCAG AA uyumluluğu iddia edilmez); 4 manuel geliştirme test bildiriminin veri hijyeni Aşama 7'ye açık bırakıldı.
+  - Kapanış doğrulaması: **56/56 `pytest`**, `ruff check` **0 hata**, `verify_geoserver.py` **8/8 katman**; geliştirme veritabanı, fotoğraf ve yerel yedekler korundu; Aşama 7'ye geçilmeden WSL Git üzerinden yerel commit alındı.

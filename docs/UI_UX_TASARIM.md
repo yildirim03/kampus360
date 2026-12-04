@@ -330,9 +330,9 @@ Uygulamanın kurumsal mavi paleti ve coğrafi analiz sembolojisi ayrı tasarlan�
 
 | Genişlik | Önerilen düzen |
 | --- | --- |
-| ≥ 1200 px | Tam masaüstü düzeni; sabit yan menü, geniş harita, tablo |
-| 768–1199 px | Daraltılabilir menü; harita ve detay panelleri gerektiğinde üst üste |
-| < 768 px | Mobil menü; tek ana panel; harita/liste geçişi; alttan açılan detay/form |
+| ≥ 1200 px | Tam masaüstü düzeni; `100vh`/`100dvh` sınırlı `.admin-shell`, ekran boyunca sabit sol menü (`.admin-nav` kısa ekranlarda bağımsız kayar; `Kampüs Haritası` ve `Çıkış Yap` altta sürekli erişilebilir), `position: sticky` sabit `.admin-topbar` ve sağ içerik ile akademik altbilgiyi tek dikey scrollbar ile kaydıran bağımsız `.admin-workspace` |
+| 768–1199 px | Daraltılabilir sabit çekmece sol menü (`100vh`/`100dvh`, `Escape`/backdrop/odak dönüşlü), sabit `.admin-topbar`, harita ve detay panelleri gerektiğinde üst üste |
+| < 768 px | Mobil menü; tek ana panel; harita/liste geçişi; alttan açılan detay/form; `100dvh` ile sanal klavye ve dinamik görünüm yüksekliğine uyumlu tek kaydırma alanı |
 
 - Ana masaüstü tasarım incelemesi 1920×1080 çözünürlüğünde yapılır; 1366×768 masaüstü, tablet (~900 px) ve 390 px civarı mobil görünümler öncelikli responsive kontrol boyutlarıdır. 320 px genişlik de kontrol edilir.
 - Öğrencide “Sorun Bildir” eylemi mobilde kolay ulaşılabilir; harita ile form birbirini engellemez. Yönetici tablolarında gerektiğinde kontrollü yatay kaydırma veya kart düzeni kullanılır.
@@ -443,8 +443,8 @@ Gereksiz sayfa çoğaltma ve büyük tek JavaScript dosyasından kaçınılır. 
 | 6.4 | Yönetici genel bakış, bildirim yönetimi, R-09 sayfalama ve `issues_public.sld` uyumu | Filtre/harita senkronizasyonu, durum güncelleme, tarihçe ve R-08 şeffaflığı (tamamlandı ve onaylandı; mevcut UI/UX tasarımı korunur) |
 | 6.5.1 | Mekânsal analiz altyapısı, R-08 çözümü ve yönetici analiz API'leri | `005` migration, 4 parametrik PostGIS fonksiyonu, VIEW eşitliği ve 52/52 test (tamamlandı — `b2c8f52`) |
 | 6.5.2 | İnteraktif Mekânsal Analiz Merkezi (`/yonetim/analiz`) ve R-10 `issue_buffers_30m.sld` | 6 analiz ailesi, dinamik lejant, etkileşimli metrik tampon, veri kapsamı, 20 manuel kontrol ve 5 çözünürlük doğrulaması (tamamlandı — `741900b`) |
-| 6.5.3 | Bakım Öncelikleri (`/yonetim/oncelikler`), genel bakış ilk 5 talep ve harita odaklama | 4 özet kartı, açıklanabilir 4 bileşenli skor çubukları, filtre/arama/sayfalama, `issue_id` odaklama, 6 manuel kontrol ve 5 çözünürlük doğrulaması (tamamlandı ve onaylandı) |
-| 6.6 | Responsive, erişilebilirlik, hata durumları ve entegrasyon kontrolleri | Masaüstü/mobil, regresyon ve görsel onay |
+| 6.5.3 | Bakım Öncelikleri (`/yonetim/oncelikler`), genel bakış ilk 5 talep ve harita odaklama | 4 özet kartı, açıklanabilir 4 bileşenli skor çubukları, filtre/arama/sayfalama, `issue_id` odaklama, 6 manuel kontrol ve 5 çözünürlük doğrulaması (tamamlandı — `7d914b6`) |
+| 6.6 | Responsive, erişilebilirlik, hata durumları ve entegrasyon kontrolleri | Örtüşen işaretçi seçicisi, etiket okunabilirliği, analiz paneli ergonomisi, ortak sabit yönetici yerleşim mimarisi, 9×5 responsive, DOM kontrast ve klavye/odak doğrulaması (tamamlandı ve onaylandı; fiziksel cihaz ve ekran okuyucu testleri açık bırakıldı, tam WCAG AA uyumluluğu iddia edilmez) |
 
 Her alt aşama sonunda değişen dosyalar, uygulanan kararlar, test çıktıları ve açık sorunlar raporlanır. Kullanıcı onayı olmadan bir sonraki alt aşamaya geçilmemesi önerilir. Aşama 7 ve 8 ayrı proje aşamaları olarak korunur. `AGENTS.md` uyarınca onaysız commit, push, merge veya yeni paket kurulumu yapılmaz.
 

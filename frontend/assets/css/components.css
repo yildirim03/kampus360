@@ -993,7 +993,9 @@
 .table-issue-title {
   font-weight: 600;
   color: var(--color-text);
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
+  min-width: 168px;
 }
 
 .table-actions {
@@ -1421,6 +1423,11 @@
 
 .priority-filter-bar .priority-search-group {
   flex: 1 1 200px;
+}
+
+.priority-filter-bar .priority-sort-group {
+  flex: 1 1 240px;
+  min-width: 220px;
 }
 
 .priority-toolbar-left {

@@ -662,6 +662,17 @@ async function initAdminAnalysisPage() {
     if (!selectionSectionEl || !selectionEl || !props) return;
     selectionSectionEl.hidden = false;
     selectionEl.textContent = "";
+    const reduceMotion = Boolean(
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+    requestAnimationFrame(() => {
+      if (typeof selectionSectionEl.scrollIntoView === "function") {
+        selectionSectionEl.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "nearest",
+        });
+      }
+    });
 
     if (selType === "grid_cell") {
       selectionEl.append(

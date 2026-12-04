@@ -19,15 +19,15 @@
   --color-primary-hover: #1D4ED8;
   --color-primary-soft: #EFF6FF;
 
-  --color-muted: #64748B;
-  --color-border: #E2E8F0;
+  --color-muted: #526277;
+  --color-border: #D8E0EA;
   --color-background: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-text: #1E293B;
   --color-focus: #2563EB;
-  --color-control-border: #CBD5E1;
-  --color-control-border-hover: #94A3B8;
-  --color-focus-ring: rgba(37, 99, 235, 0.16);
+  --color-control-border: #8292A7;
+  --color-control-border-hover: #526277;
+  --color-focus-ring: rgba(37, 99, 235, 0.18);
 
   /* Sistem bildirim renkleri */
   --color-danger: #B91C1C;
@@ -84,6 +84,7 @@
 
   --radius-sm: 4px;
   --radius-md: 8px;
+  --radius-pill: 999px;
 
   /* Yalnız yükseltilmiş yüzeyler için sade gölge */
   --shadow-elevated: 0 4px 14px rgba(15, 23, 42, 0.08);

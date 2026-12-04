@@ -9,8 +9,16 @@
  */
 
 import { ISSUE_STATUSES } from "../core/constants.js";
+import { createOverlapPicker } from "./overlap-picker.js";
 
 const HEATMAP_GRADIENT = ["#FEF9C3", "#FDE047", "#FB923C", "#EA580C", "#B91C1C"];
+const OVERLAP_PIXEL_RADIUS = 18;
+
+function prefersReducedMotion() {
+  return Boolean(
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 const PRIORITY_PALETTE = Object.freeze({
   high: { fill: "#B91C1C", radius: 10.5, label: "Yüksek (≥ 110)" },
@@ -50,6 +58,7 @@ export function createAnalysisLayerManager({
 
   const map = campusMap.map;
   const targetEl = map.getTargetElement();
+  const overlapPicker = createOverlapPicker({ campusMap });
 
   // Varsayılan boş öğrenci issuesOverlay katmanını analiz merkezinde kapalı tut
   campusMap.setLayerVisible("issuesOverlay", false);
@@ -78,11 +87,12 @@ export function createAnalysisLayerManager({
     visible: false,
   });
 
-  // 3) Çizgi katmanı (benzer sorun çiftleri LineString)
+  // 3) Çizgi katmanı (benzer sorun çiftleri LineString; declutter etiket çakışmasını azaltır)
   const lineSource = new ol.source.Vector();
   const lineLayer = new ol.layer.Vector({
     source: lineSource,
     zIndex: 38,
+    declutter: true,
     visible: false,
   });
 
@@ -217,26 +227,43 @@ export function createAnalysisLayerManager({
     });
   };
 
-  const clusterLineStyleFn = (feature) => {
+  const clusterLineStyleFn = (feature, resolution) => {
     const key = feature.get("selectKey");
     const isSel = selectedKey !== null && key === selectedKey;
     const hasSynth = Boolean(feature.get("has_synthetic"));
     const dist = feature.get("distance_m");
 
+    // Mesafe etiketi bina etiketleriyle örtüşmeyi azaltmak için seçili çiftte her zaman,
+    // seçili olmayan çiftlerde yalnızca yüksek yakınlaştırmada (ve başka seçim yokken) gösterilir.
+    const showLabel =
+      typeof dist === "number" &&
+      (isSel || (selectedKey === null && Number.isFinite(resolution) && resolution <= 1.0));
+
     return new ol.style.Style({
-      zIndex: isSel ? 30 : 10,
+      zIndex: isSel ? 55 : 10,
       stroke: new ol.style.Stroke({
         color: isSel ? "#142B49" : hasSynth ? "#D97706" : "#7C3AED",
         width: isSel ? 4.2 : 2.8,
         lineDash: hasSynth ? [6, 4] : undefined,
       }),
-      text: new ol.style.Text({
-        text: typeof dist === "number" ? `${dist.toFixed(1)} m` : "",
-        font: "600 11px Inter, sans-serif",
-        fill: new ol.style.Fill({ color: "#0F172A" }),
-        stroke: new ol.style.Stroke({ color: "#FFFFFF", width: 3.5 }),
-        offsetY: -10,
-      }),
+      text: showLabel
+        ? new ol.style.Text({
+            text: `${dist.toFixed(1)} m`,
+            font: isSel ? "700 11px Inter, sans-serif" : "600 10.5px Inter, sans-serif",
+            fill: new ol.style.Fill({ color: "#0F172A" }),
+            stroke: new ol.style.Stroke({ color: "#FFFFFF", width: 3 }),
+            backgroundFill: new ol.style.Fill({
+              color: isSel ? "rgba(255, 255, 255, 0.96)" : "rgba(255, 255, 255, 0.88)",
+            }),
+            backgroundStroke: new ol.style.Stroke({
+              color: isSel ? "#142B49" : "#94A3B8",
+              width: isSel ? 1.2 : 0.9,
+            }),
+            padding: isSel ? [2, 6, 2, 6] : [1, 5, 1, 5],
+            offsetY: -12,
+            overflow: true,
+          })
+        : undefined,
     });
   };
 
@@ -289,6 +316,7 @@ export function createAnalysisLayerManager({
   lineLayer.setStyle(clusterLineStyleFn);
 
   const clearAll = () => {
+    overlapPicker.close();
     selectedKey = null;
     heatmapSource.clear();
     polygonSource.clear();
@@ -525,35 +553,131 @@ export function createAnalysisLayerManager({
     campusMap.view.animate({
       center: ol.proj.fromLonLat([lon, lat]),
       zoom: Math.max(currentZoom, minZoom),
-      duration: 240,
+      duration: prefersReducedMotion() ? 0 : 240,
     });
   };
 
   const selectableLayers = new Set([pointLayer, lineLayer, polygonLayer]);
 
+  const toPickerItem = (feature) => {
+    const selType = feature.get("selectionType");
+    const key = feature.get("selectKey");
+    const payload = feature.get("payload") || feature.getProperties();
+
+    const triggerPick = () => {
+      setSelectedKey(key);
+      if (typeof onSelectFeature === "function") {
+        onSelectFeature(selType, payload);
+      }
+    };
+
+    if (selType === "priority_item") {
+      return {
+        idLabel: `#${payload.issue_id}`,
+        title: String(payload.title || ""),
+        status: payload.status,
+        categoryName: payload.category_name || payload.category_code || "",
+        categoryColor: payload.color_hex || "",
+        extraBadgeText: `Skor ${Number(payload.priority_score || 0).toFixed(1)}`,
+        onSelect: triggerPick,
+      };
+    }
+    if (selType === "buffer_preset") {
+      return {
+        idLabel: `#${payload.issue_id}`,
+        title: String(payload.title || ""),
+        status: payload.status,
+        categoryName: payload.category_name || payload.category_code || "",
+        extraBadgeText: `cluster: ${Number(payload.cluster_size) || 1}`,
+        onSelect: triggerPick,
+      };
+    }
+    if (selType === "buffer_interactive_issue") {
+      return {
+        idLabel: `#${payload.issue_id}`,
+        title: String(payload.title || ""),
+        status: payload.status,
+        categoryName: payload.category_name || payload.category_code || "",
+        extraBadgeText: `${Number(payload.distance_m || 0).toFixed(1)} m`,
+        onSelect: triggerPick,
+      };
+    }
+    if (selType === "cluster_pair") {
+      return {
+        idLabel: `#${payload.issue_id_1} ↔ #${payload.issue_id_2}`,
+        title: `${payload.title_1 || ""} / ${payload.title_2 || ""}`,
+        categoryName: payload.category_name || payload.category_code || "",
+        extraBadgeText: `${Number(payload.distance_m || 0).toFixed(1)} m`,
+        onSelect: triggerPick,
+      };
+    }
+    return null;
+  };
+
+  const collectPointHits = (pixel, allowedTypes = null) => {
+    const hitsByKey = new Map();
+    if (!pointLayer.getVisible()) return [];
+
+    map.forEachFeatureAtPixel(
+      pixel,
+      (f) => {
+        const st = f.get("selectionType");
+        if (!st) return false;
+        if (allowedTypes && !allowedTypes.has(st)) return false;
+        const key = f.get("selectKey");
+        if (key && !hitsByKey.has(key)) {
+          hitsByKey.set(key, f);
+        }
+        return false;
+      },
+      { layerFilter: (l) => l === pointLayer, hitTolerance: 10 }
+    );
+
+    // Aynı veya çok yakın pikseldeki diğer analiz noktalarını da dahil et
+    if (hitsByKey.size > 0) {
+      const anchor = Array.from(hitsByKey.values())[0];
+      const anchorPx = map.getPixelFromCoordinate(anchor.getGeometry().getCoordinates());
+      if (Array.isArray(anchorPx)) {
+        const maxDistSq = OVERLAP_PIXEL_RADIUS * OVERLAP_PIXEL_RADIUS;
+        pointSource.getFeatures().forEach((f) => {
+          const st = f.get("selectionType");
+          if (!st || (allowedTypes && !allowedTypes.has(st))) return;
+          const key = f.get("selectKey");
+          if (!key || hitsByKey.has(key)) return;
+          const fpx = map.getPixelFromCoordinate(f.getGeometry().getCoordinates());
+          if (!Array.isArray(fpx)) return;
+          const dx = fpx[0] - anchorPx[0];
+          const dy = fpx[1] - anchorPx[1];
+          if (dx * dx + dy * dy <= maxDistSq) {
+            hitsByKey.set(key, f);
+          }
+        });
+      }
+    }
+
+    return Array.from(hitsByKey.values());
+  };
+
   const handleSingleClick = (evt) => {
     if (interactivePickEnabled) {
-      // Eğer mevcut etkileşimli tampon içindeki bir noktaya tıklandıysa onu seç, yoksa yeni merkez seç
-      let hitPoint = null;
-      if (pointLayer.getVisible()) {
-        map.forEachFeatureAtPixel(
-          evt.pixel,
-          (f) => {
-            if (f.get("selectionType") === "buffer_interactive_issue") {
-              hitPoint = f;
-              return true;
-            }
-            return false;
-          },
-          { layerFilter: (l) => l === pointLayer, hitTolerance: 6 }
-        );
+      const pointHits = collectPointHits(evt.pixel, new Set(["buffer_interactive_issue"]));
+      if (pointHits.length === 1 && typeof onSelectFeature === "function") {
+        overlapPicker.close();
+        const f = pointHits[0];
+        setSelectedKey(f.get("selectKey"));
+        onSelectFeature(f.get("selectionType"), f.get("payload") || f.getProperties());
+        return;
       }
-      if (hitPoint && typeof onSelectFeature === "function") {
-        setSelectedKey(hitPoint.get("selectKey"));
-        onSelectFeature(hitPoint.get("selectionType"), hitPoint.get("payload") || hitPoint.getProperties());
+      if (pointHits.length >= 2) {
+        overlapPicker.open({
+          pixel: evt.pixel,
+          title: `Bu konumda ${pointHits.length} bildirim`,
+          items: pointHits.map(toPickerItem).filter(Boolean),
+        });
         return;
       }
 
+      overlapPicker.close();
       const [lon, lat] = ol.proj.toLonLat(evt.coordinate);
       setInteractiveCenter(lon, lat);
       if (typeof onInteractiveMapClick === "function") {
@@ -562,23 +686,62 @@ export function createAnalysisLayerManager({
       return;
     }
 
-    let hit = null;
+    // Önce örtüşebilecek nokta işaretçilerini kontrol et
+    const pointHits = collectPointHits(evt.pixel);
+    if (pointHits.length >= 2) {
+      const pickerItems = pointHits.map(toPickerItem).filter(Boolean);
+      if (pickerItems.length >= 2) {
+        overlapPicker.open({
+          pixel: evt.pixel,
+          title: `Bu konumda ${pickerItems.length} kayıt`,
+          items: pickerItems,
+        });
+        return;
+      }
+    }
+
+    overlapPicker.close();
+    if (pointHits.length === 1 && typeof onSelectFeature === "function") {
+      const f = pointHits[0];
+      setSelectedKey(f.get("selectKey"));
+      onSelectFeature(f.get("selectionType"), f.get("payload") || f.getProperties());
+      return;
+    }
+
+    // Çizgi veya poligon seçimi
+    const polyLineHits = new Map();
     map.forEachFeatureAtPixel(
       evt.pixel,
       (feature) => {
-        if (feature.get("selectionType")) {
-          hit = feature;
-          return true;
+        const st = feature.get("selectionType");
+        const key = feature.get("selectKey");
+        if (st && key && !polyLineHits.has(key)) {
+          polyLineHits.set(key, feature);
         }
         return false;
       },
       {
-        layerFilter: (layer) => selectableLayers.has(layer) && layer.getVisible(),
-        hitTolerance: 6,
+        layerFilter: (layer) =>
+          (layer === lineLayer || layer === polygonLayer) && layer.getVisible(),
+        hitTolerance: 8,
       }
     );
 
-    if (hit && typeof onSelectFeature === "function") {
+    const hitList = Array.from(polyLineHits.values());
+    if (hitList.length >= 2 && (activeAnalysis === "clusters" || activeAnalysis === "buffer_preset")) {
+      const pickerItems = hitList.map(toPickerItem).filter(Boolean);
+      if (pickerItems.length >= 2) {
+        overlapPicker.open({
+          pixel: evt.pixel,
+          title: `Bu konumda ${pickerItems.length} kayıt`,
+          items: pickerItems,
+        });
+        return;
+      }
+    }
+
+    if (hitList.length >= 1 && typeof onSelectFeature === "function") {
+      const hit = hitList[0];
       setSelectedKey(hit.get("selectKey"));
       onSelectFeature(hit.get("selectionType"), hit.get("payload") || hit.getProperties());
     }
@@ -620,7 +783,10 @@ export function createAnalysisLayerManager({
       lines: lineSource.getFeatures().length,
       points: pointSource.getFeatures().length,
     }),
+    closeOverlapPicker: () => overlapPicker.close(),
+    isOverlapPickerOpen: () => overlapPicker.isOpen(),
     destroy: () => {
+      overlapPicker.destroy();
       map.un("singleclick", handleSingleClick);
       map.un("pointermove", handlePointerMove);
     },

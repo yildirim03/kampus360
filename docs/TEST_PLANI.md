@@ -64,3 +64,12 @@ Kampüs360'ta testler yalnızca proje sonunda değil, **her geliştirme aşamas�
 ## 5. Test Sonuçlarının Kayıt Altına Alınması
 
 Her aşama sonunda çalıştırılan test komutları, geçen/kalan test sayıları ve varsa karşılaşılan hatalar ile çözümleri `docs/GELISTIRME_GUNLUGU.md` ve `docs/PROJE_DURUMU.md` belgelerine tarihli olarak işlenir.
+
+
+---
+
+## 7. Aşama 6.6 Otomatik ve Manuel Doğrulama Özeti (2026-12-04)
+
+- **Otomatik Testler (`pytest`):** 56/56 test geçti (`test_stage66_overlap_picker_accessibility_and_ui_consistency` ile 9 sayfanın `lang="tr"`, `skip-link`, tek `<h1>` hiyerarşisi, SVG sprite ikon bütünlüğü, örtüşme seçicisi ve kontrast tokenları regresyon kapsamına alındı).
+- **Headless Chrome CDP 9×5 Matrisi (İzole `kampus360_test`):** Tüm 9 sayfa × 5 çözünürlük (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` = 45 görünüm) için **0 yatay taşma**, **0 konsol/JS hatası**, **0 etiketsiz görünür buton/form alanı** ve gerçek DOM kontrast ölçümleri (`body 13.98:1`, `muted 6.23:1`, `btn-primary 5.17:1`, `control-border 3.17:1`) doğrulandı.
+- **Açık Manuel Doğrulama Alanları:** Headless mobil emülasyon gerçek fiziksel dokunmatik cihaz testi yerine geçmez; gerçek ekran okuyucu (NVDA/VoiceOver) ve fiziksel telefon/tablet kontrolleri kullanıcı manuel doğrulama listesinde açık tutulur.

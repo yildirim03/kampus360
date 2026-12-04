@@ -42,6 +42,8 @@
     top: 0;
     left: 0;
     bottom: 0;
+    height: 100vh;
+    height: 100dvh;
     width: var(--admin-sidebar-width);
     z-index: 60;
     transform: translateX(-100%);
@@ -233,6 +235,25 @@
   .form-control,
   .form-select {
     min-height: 44px;
+  }
+
+  .layer-panel-close,
+  .global-notice-close,
+  .input-password-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .analysis-option,
+  .analysis-mini-item,
+  .analysis-desc-summary,
+  .priority-formula-summary {
+    min-height: 44px;
+  }
+
+  .link-reset-btn {
+    min-height: 36px;
+    padding: 4px 2px;
   }
 
   .page-main,
@@ -430,7 +451,8 @@
     padding: var(--space-3);
   }
 
-  .filter-bar .form-group {
+  .filter-bar .form-group,
+  .priority-filter-bar .priority-sort-group {
     min-width: 0;
     flex: 1 1 100%;
   }

@@ -90,7 +90,10 @@
               </div>
             </section>
 
-            <section id="analysis-description" class="analysis-desc-box" aria-live="polite"></section>
+            <details class="analysis-desc-details" open>
+              <summary class="analysis-desc-summary">Analiz Açıklaması ve Kapsam</summary>
+              <section id="analysis-description" class="analysis-desc-box" aria-live="polite"></section>
+            </details>
 
             <section class="analysis-block" aria-label="Analiz parametreleri">
               <h3 class="analysis-sub-title">Parametreler</h3>
@@ -99,6 +102,14 @@
 
             <div id="analysis-feedback" class="analysis-feedback" aria-live="polite"></div>
 
+            <section class="analysis-block analysis-selection-block" id="analysis-selection-section" aria-label="Seçili nesne detayı" hidden>
+              <div class="analysis-block-head">
+                <h3 class="analysis-sub-title">Seçili Nesne</h3>
+                <button type="button" id="analysis-clear-selection" class="btn btn-ghost btn-sm">Temizle</button>
+              </div>
+              <div id="analysis-selection" class="analysis-selection"></div>
+            </section>
+
             <section class="analysis-block" aria-label="Sonuç özeti">
               <h3 class="analysis-sub-title">Sonuç Özeti</h3>
               <div id="analysis-summary" class="analysis-summary" aria-live="polite">
@@ -106,14 +117,6 @@
                   <span>Analiz hazırlanıyor...</span>
                 </div>
               </div>
-            </section>
-
-            <section class="analysis-block" id="analysis-selection-section" aria-label="Seçili nesne detayı" hidden>
-              <div class="analysis-block-head">
-                <h3 class="analysis-sub-title">Seçili Nesne</h3>
-                <button type="button" id="analysis-clear-selection" class="btn btn-ghost btn-sm">Temizle</button>
-              </div>
-              <div id="analysis-selection" class="analysis-selection"></div>
             </section>
           </aside>
 

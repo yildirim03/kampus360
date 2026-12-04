@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-04  
-**Aktif Aşama:** Aşama 6.5.3 — Bakım Öncelikleri ve Karar Destek Sistemi (**Tamamlandı ve Onaylandı**)  
-**Sonraki Aşama:** Aşama 6.6 — Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri (**Onay Bekliyor, Başlanmadı**)
+**Aktif Aşama:** Aşama 6.6 — Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri (**Tamamlandı ve Onaylandı**)  
+**Sonraki Aşama:** Aşama 7 — Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama (**Onay Bekliyor, Başlanmadı**)
 
 ---
 
@@ -24,29 +24,32 @@
 | **6.4** | Yönetici Genel Bakış, Bildirim Yönetimi, R-09 Sayfalama ve `issues_public.sld` | Tamamlandı (`fe9cadf`) |
 | **6.5.1** | Mekânsal Analiz Altyapısı, R-08 Çözümü ve Analiz API'leri | Tamamlandı (`b2c8f52`) |
 | **6.5.2** | İnteraktif Mekânsal Analiz Merkezi ve R-10 Tampon Bölge Sembolojisi | Tamamlandı (`741900b`) |
-| **6.5.3** | Bakım Öncelikleri ve Karar Destek Sistemi | Tamamlandı (Onaylandı) |
-| **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Planlandı |
+| **6.5.3** | Bakım Öncelikleri ve Karar Destek Sistemi | Tamamlandı (`7d914b6`) |
+| **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Tamamlandı (Onaylandı) |
 | **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Planlandı |
 | **8** | Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim | Planlandı |
 
 ---
 
-## 2. Tamamlanan İşler (Aşama 6.5.3)
+## 2. Tamamlanan İşler (Aşama 6.6)
 
-- [x] **Bakım Öncelikleri ve Karar Destek Ekranı (`/yonetim/oncelikler`):**
-  - [admin-priority.html](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/pages/admin-priority.html) ve [admin-priority.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/admin-priority.js) ile mevcut iskelet kaldırılarak `GET /api/admin/priority` verisiyle çalışan karar destek ekranı oluşturuldu (yeni bağımlılık, yeni migration, skor formülü değişikliği, `localStorage`/`sessionStorage` ve `.innerHTML` yok).
-  - Üst bölümde tıklanabilir 4 özet kartı (**Toplam Aktif Bildirim**, **Yüksek Öncelik `skor ≥ 110`**, **Orta Öncelik `65 ≤ skor < 110`**, **Düşük Öncelik `skor < 65`**) ve açılıp kapanabilen **"Skor Nasıl Hesaplanıyor?"** formül açıklaması (`Kategori ×15`, `Destek min(20)×3`, `Yakın tekrar min(10)×8`, `Süre min(30)`, teorik maksimum `245`) eklendi.
-  - Açıklanabilir 4 bileşenli yatay yığılmış skor çubukları (`#2563EB` Kategori, `#0D9488` Destek, `#8B5CF6` Yakın tekrar, `#D97706` Süre) etiketli sayısal değerlerle birlikte sunuldu; yalnızca API'nin `priority_score` ve `priority_level` değerleri esas alındı.
-  - Öncelik seviyesi, kategori, aktif durum, bina/açık alan, başlık/kimlik araması, artan/azalan sıralama, istemci tarafı sayfalama (`15` kayıt/sayfa) ve **Filtreleri Temizle** eklendi; filtreleme veya ters sıralama sırasında **Genel Sıra (`Genel #N`)** korunarak liste sırasından ayrıştırıldı.
-  - Sentetik veri kapsam anahtarı (`#admin-synthetic-toggle`, varsayılan kapalı), `AbortController` + `loadSeq` yarış koşulu koruması, sıfır kayıt boş durumu, ağ hatası/`Tekrar Dene` akışı ve ortak yönetici detay çekmecesi bağlandı; başarılı durum güncellemesi sonrası komşuluk skorları dahil tüm öncelik verisi yeniden yüklenir ve çözülen/reddedilen kayıtlar listeden çıkarılır.
-- [x] **Haritada Göster ve `/yonetim/analiz` `issue_id` Entegrasyonu:**
-  - [admin-analysis.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/admin-analysis.js) üzerinde `?analysis=priority` (ve geriye dönük `?analiz=priority`) ile doğrulanmış `issue_id` URL parametresi desteği eklendi; ilgili bildirim odaklanıp vurgulanır, 4 skor bileşeni gösterilir; geçersiz veya kapsam dışı/çözülmüş `issue_id` için anlaşılır uyarı sunulur. Diğer 5 analiz türünün davranışı değiştirilmedi.
-- [x] **Yönetici Genel Bakış Entegrasyonu (`/yonetim`):**
-  - [admin-dashboard.html](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/pages/admin-dashboard.html) içindeki geçici R-08 bekleniyor notu kaldırıldı; mevcut **Son Bildirimler** tablosu korunarak en yüksek skorlu ilk 5 aktif bildirimi gösteren kompakt **Öncelikli Bakım Talepleri** bölümü ve **Tüm Bakım Önceliklerini Gör** bağlantısı eklendi; kapsam anahtarı ve durum güncellemesiyle senkronize edildi.
-- [x] **Otomatik Testler, Headless Chrome CDP ve Kullanıcı Onayı:**
-  - `pytest` (**55/55 PASSED**, yeni `test_stage653_admin_priority_markup_dashboard_and_deterministic_api` eklendi), `ruff check` (**0 hata**), `verify_geoserver.py` (**8/8 katman**).
-  - İzole `kampus360_test` sunucusu üzerinde Headless Chrome CDP ile KPI eşleşmesi, formül paneli, 4 bileşen, filtre/arama/sıralama/sayfalama, `Genel #N` korunumu, sentetik aç/kapa, yarış koşulu, sıfır kayıt, ağ hatası/`Tekrar Dene`, durum güncelleme sonrası komşuluk/liste yenileme, `/yonetim/analiz?analysis=priority&issue_id=...` odaklama + geçersiz/çözülmüş uyarıları, `/yonetim` ilk 5 öncelikli talep ve 5 çözünürlükte (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568`) yatay taşma `false` + **0 konsol/JS hatası** doğrulandı.
-  - **Kullanıcı Onayı:** Kullanıcı tarayıcı üzerinden sentetik veri kapsamı, skor hesaplama açıklaması, öncelik kartlarıyla filtreleme, haritada odaklanma, bildirim detay çekmecesi ve yönetici genel bakışındaki öncelikli bakım talepleri bölümü için **6 son manuel kontrolü** tamamladı ve mevcut tasarımı ile işlevleri onayladı.
+- [x] **Örtüşen Bildirim İşaretçilerinin Seçilebilirliği (Kapatıldı — `overlap-picker.js`):**
+  - Yeni [overlap-picker.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/overlap-picker.js) bileşeni geliştirilerek [issues-layer.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/issues-layer.js) (`/harita`, `/yonetim`) ve [analysis-layers.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/analysis-layers.js) (`/yonetim/analiz`) katmanlarına entegre edildi (yeni harita bağımlılığı yok; gerçek koordinatlar ve PostGIS analizleri değiştirilmedi).
+  - Aynı koordinattaki veya piksel olarak üst üste binen (`<= 18 px`) işaretçilere tıklandığında (maksimum yakınlaştırma dâhil) bildirim kimliği, başlık, kategori ve durum içeren klavye (`ArrowDown`/`ArrowUp`/`Escape`) ve dokunmatik uyumlu (`44 px` hedefli) seçim listesi açılır; tek kayıtta doğrudan detay açma davranışı korunur.
+  - Öğrenci ve yönetici haritasında ekran yakınlığına göre gruplanan işaretçilerde koyu lacivert sayısal rozet gösterilir ve bu kavramın PostGIS 30 m benzerlik analizinden ayrı olduğu açıkça belirtilir; sorun bildirme konum seçimi ve etkileşimli tampon merkezi seçimiyle çakışma oluşturulmaz.
+- [x] **Harita Etiket Okunabilirliği ve Analiz Paneli Ergonomisi (Kapatıldı):**
+  - Benzer sorun çiftleri (`clusters`) katmanında `declutter: true` etkinleştirildi; mesafe etiketleri seçili çiftte yüksek kontrastlı beyaz kutu/kenarlıkla her zaman, seçili olmayan çiftlerde yalnızca yüksek yakınlaştırmada gösterilerek WMS bina etiketleriyle çakışma azaltıldı (istemci vektör katmanı ile GeoServer raster WMS arasındaki teknik sınır belgelendi).
+  - `/yonetim/analiz` sol panelinde analiz açıklaması açılır/kapanır `<details>` içine alındı, **Seçili Nesne** bölümü özetin üstüne taşındı ve nesne seçildiğinde görünür alana otomatik kaydırma eklendi.
+- [x] **Genel Arayüz Tutarlılığı, `#prio-f-sort` Düzeltmesi ve Erişilebilirlik:**
+  - `/yonetim/oncelikler` sıralama seçim kutusundaki (`#prio-f-sort`) metin kesilmesi giderildi; uzun bildirim başlıklarında kelime bölünmesi ve yatay taşma engellendi.
+  - [tokens.css](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/css/tokens.css) güncellenerek gerçek DOM ölçümlerinde normal metin **13.98:1**, ikincil metin (`--color-muted: #526277`) **6.23:1**, birincil buton **5.17:1**, uyarı kutusu **6.37:1**, durum rozeti **5.49:1**, öncelik rozeti **4.88:1** ve form kontrol kenarlığı (`--color-control-border: #8292A7`) **3.17:1** kontrast değerlerine ulaşıldı.
+  - Tüm 9 sayfada tek `<h1>` hiyerarşisi (`login.html`/`register.html` düzeltildi), `skip-link`, tam SVG sprite ikon bütünlüğü, detay çekmecesi ve yan menü odak/Escape geri dönüşü, mobilde `44×44 px` dokunmatik hedefler ve OpenLayers animasyonlarında `prefers-reduced-motion` desteği doğrulandı.
+- [x] **Yönetici Paneli Sabit Sol Menü, Sabit Üst Çubuk ve Bağımsız Sağ Kaydırma Revizyonu (Aşama 6.6):**
+  - [layout.css](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/css/layout.css), [responsive.css](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/css/responsive.css) ve [map.css](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/css/map.css) üzerinden 4 yönetici ekranına (`/yonetim`, `/yonetim/bildirimler`, `/yonetim/analiz`, `/yonetim/oncelikler`) `100vh`/`100dvh` sınırlı `.admin-shell`, sabit `.admin-sidebar` (kısa ekranlarda bağımsız kayan `.admin-nav` ve altta sürekli erişilebilir `Kampüs Haritası` + `Çıkış Yap`), `position: sticky` sabit `.admin-topbar` ve sağ içerik ile altbilgiyi tek dikey kaydırma çubuğuyla kaydıran bağımsız `.admin-workspace` uygulandı; çift kaydırma çubuğu engellendi ve öğrenci sayfaları etkilenmedi.
+- [x] **Otomatik Testler, 9×5 Chrome CDP, GeoServer ve Kullanıcı Onayı:**
+  - `pytest`: **56/56 PASSED** (yeni `test_stage66_overlap_picker_accessibility_and_ui_consistency` eklendi), `ruff check`: **0 hata**, `verify_geoserver.py`: **8/8 katman**.
+  - İzole `kampus360_test` sunucusu üzerinde Headless Chrome CDP ile **9 sayfa × 5 çözünürlük = 45 görünüm** (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568`): **0 yatay taşma**, **0 etiketlenmemiş buton/girdi**, **0 konsol/JS hatası**, CDP `Accessibility.getFullAXTree` kontrolü, zoom `19.5` aynı koordinatlı örtüşme seçici testi ve 4 yönetici ekranı × 5 çözünürlükte sabit sol menü/üst çubuk/bağımsız sağ kaydırma (`outerVerticalScroll: false`) + kısa ekran (`1366×380`) + mobil çekmece doğrulamaları başarıyla geçti.
+  - **Kullanıcı Onayı:** Kullanıcı Aşama 6.6 kapsamındaki örtüşen işaretçi seçicisi, harita etiket okunabilirliği, analiz paneli ergonomisi, sıralama kutusu düzeltmesi, kontrast/erişilebilirlik iyileştirmeleri ve yönetici paneli sabit sol menü + sabit üst çubuk + bağımsız sağ içerik kaydırma revizyonunu onayladı.
 
 ---
 
@@ -54,21 +57,12 @@
 
 | Ekran | Tamamlanan Doğrulamalar | Henüz Yapılmayan / Açık Kontroller |
 | :--- | :--- | :--- |
-| **Ana Sayfa (`/`)** | Masaüstü kullanıcı manuel incelemesi (`1920×1080`), headless Chrome (`1920×1080`, `390×844`, `320×568`, 0 taşma/hata) | `1366×768`, tablet (~`900 px`), klavye/ekran okuyucu erişilebilirlik |
-| **Kampüs Haritası (`/harita` — 6.3.1–6.5.2)** | 6.3.1 (14), 6.3.2 ve 6.3.3 (19) kullanıcı manuel doğrulamaları; headless Chrome (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568`, 0 taşma/hata) | Gerçek dokunmatik cihaz testi, klavye/ekran okuyucu erişilebilirlik |
-| **Bildirimlerim (`/bildirimlerim`)** | Masaüstü kullanıcı manuel doğrulaması (19 kontrol kapsamı), otomatik kullanıcı izolasyonu testi (`pytest`) | `1366×768`, tablet (~`900 px`), `390 px` ve `320 px` mobil responsive + DevTools konsol ve klavye/erişilebilirlik |
-| **Giriş (`/giris`) ve Kayıt (`/kayit`)** | Masaüstü manuel kayıt/giriş (Aşama 6.2), headless Chrome `320×568` dar mobil (0 taşma) | `1366×768`, tablet (~`900 px`), `390 px`, klavye/erişilebilirlik |
-| **Yönetim Genel Bakış (`/yonetim`) ve Bildirim Yönetimi (`/yonetim/bildirimler`)** | Kullanıcı manuel tarayıcı doğrulaması (**18 + 6.5.3 öncelikli talepler kontrolü — onaylandı**), Headless Chrome CDP (6.4 + 6.5.3 ilk 5 öncelikli talep, `1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` — 0 taşma/hata) + `pytest` | Klavye/ekran okuyucu erişilebilirlik ve gerçek dokunmatik cihaz testi (Aşama 6.6) |
-| **Mekânsal Analiz (`/yonetim/analiz`)** | Kullanıcı manuel tarayıcı doğrulaması (**20 manuel kontrol + 6.5.3 `issue_id` harita odaklama — onaylandı**), Headless Chrome CDP (6 analiz × gerçek/sentetik, `issue_id` odaklama/uyarılar, 5000/kırpılma, yarış koşulu, ağ hatası/yeniden deneme, 5 çözünürlük — 0 taşma/hata) + `pytest` + GeoServer | Klavye/ekran okuyucu erişilebilirlik, gerçek dokunmatik cihaz testi ve Aşama 6.6 ergonomi/görsel çakışma takipleri |
-| **Bakım Öncelikleri (`/yonetim/oncelikler`)** | Kullanıcı manuel tarayıcı doğrulaması (**6 manuel kontrol — onaylandı**), Headless Chrome CDP (KPI, 4 bileşen, filtre/arama/sıralama/sayfalama, sentetik, yarış koşulu, sıfır kayıt, ağ hatası/yeniden deneme, durum güncelleme, harita bağlantısı, `1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` — 0 taşma/hata) + `pytest` | Sıralama seçim kutusu metin kesilmesi düzeltmesi, klavye/ekran okuyucu erişilebilirlik ve gerçek dokunmatik cihaz testi (Aşama 6.6) |
+| **Tüm 9 Ekran (`/`, `/giris`, `/kayit`, `/harita`, `/bildirimlerim`, `/yonetim`, `/yonetim/bildirimler`, `/yonetim/analiz`, `/yonetim/oncelikler`)** | Headless Chrome CDP **9×5 (45 görünüm)** + 4 yönetici ekranı sabit yerleşim/kaydırma doğrulaması (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568` — 0 yatay taşma, 0 çift scrollbar, 0 konsol/JS hatası), DOM WCAG kontrast ölçümü, CDP AXTree, klavye/Escape/odak testleri, 56/56 `pytest`, 8/8 GeoServer ve kullanıcı Aşama 6.6 onayı | Fiziksel dokunmatik mobil/tablet cihaz testi ve gerçek ekran okuyucu (NVDA / VoiceOver) manuel kontrolü |
 
-- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Analiz / Teslim Öncesi):** Yerel geliştirme veritabanındaki 4 manuel geliştirme bildirimi teknik olarak `is_synthetic = false` durumundadır ancak **gerçek kampüs saha verisi olarak değerlendirilmemektedir**. Doğrulama amacıyla geçici olarak korunmakta (`uploads/issues/` içindeki 1 fotoğraf Git dışındadır); teslim öncesinde kontrollü temizleme veya `is_synthetic = true` ayrıştırması yapılacaktır.
-- [ ] **Aşama 6.6 Takip Listesi — Bakım Öncelikleri Sıralama Seçim Kutusu Metin Kesilmesi:** `/yonetim/oncelikler` ekranındaki sıralama `<select>` kutusunda (`#prio-f-sort`) uzun seçenek metninin dar/orta genişliklerde kesilmesinin giderilmesi Aşama 6.6 kapsamında ele alınacaktır.
-- [ ] **Aşama 6.6 Takip Listesi — Çok Yakın / Örtüşen Bildirim İşaretçilerinin Seçilebilirliği:** Birbirine çok yakın veya aynı koordinattaki bildirim işaretçilerinin haritada kolayca seçilebilirliği Aşama 6.6 takip listesinde korunmaktadır.
-- [ ] **Aşama 6.6 Takip Listesi — Mesafe Etiketlerinin Bina İsimleriyle Örtüşmesi:** Benzer sorun çiftleri ve harita mesafe etiketlerinin yüksek yakınlaştırma düzeylerinde bina isim etiketleriyle çakışmasının azaltılması Aşama 6.6 kapsamında değerlendirilecektir.
-- [ ] **Aşama 6.6 Takip Listesi — Analiz Panelinin Kaydırma Ergonomisi:** Sol analiz kontrol panelindeki uzun parametre/özet/seçim bölümlerinin masaüstü ve tablet görünümünde daha rahat kaydırılması Aşama 6.6 kapsamında değerlendirilecektir.
-- [ ] **Aşama 6.6 Takip Listesi — Klavye/Ekran Okuyucu Erişilebilirlik, Mobil/Dokunmatik Kullanım ve Genel Frontend Tutarlılığı:** Tüm ekranlarda gerçek WCAG AA kontrast ölçümü, odak yönetimi, klavye gezinmesi, gerçek dokunmatik cihaz kontrolü ve genel frontend tutarlılığı Aşama 6.6'da tamamlanacaktır.
-- [ ] **Aşama 6.6 Başlangıç Onayı:** Aşama 6.5 (6.5.1, 6.5.2, 6.5.3) bütünüyle tamamlanıp onaylandı; Aşama 6.6 (Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri) için kullanıcı başlangıç onayı beklenmektedir.
+- [ ] **Gerçek Fiziksel Dokunmatik Cihaz Testi (Açık — Kullanıcı Manuel Doğrulaması):** Headless Chrome mobil emülasyonu gerçek fiziksel cihaz testi yerine geçmez; mobil klavye açılışı, dokunmatik kaydırma ve harita yakınlaştırma/örtüşme seçimi fiziksel cihazda doğrulanacaktır.
+- [ ] **Gerçek Ekran Okuyucu Testi (Açık — NVDA / VoiceOver):** Otomatik AXTree, kontrast ve klavye testleri yapılmıştır; tam WCAG AA uyumluluğu iddia edilmez, gerçek ekran okuyucu sesli okuma akışı manuel olarak doğrulanacaktır.
+- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Aşama 7'ye Açık):** Yerel geliştirme veritabanındaki 4 manuel geliştirme bildirimi teknik olarak `is_synthetic = false` durumundadır ancak **gerçek kampüs saha verisi olarak değerlendirilmemektedir** (`uploads/issues/` içindeki 1 fotoğraf Git dışındadır). Temizleme veya `is_synthetic = true` ayrıştırması Aşama 7 kapsamında ele alınacaktır.
+- [ ] **Aşama 7 Başlangıç Onayı:** Aşama 6 (6.1–6.6) bütünüyle tamamlanıp onaylandı; Aşama 7 (Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama) için kullanıcı başlangıç onayı beklenmektedir.
 
 ---
 
