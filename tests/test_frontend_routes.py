@@ -53,6 +53,7 @@ REQUIRED_STATIC_ASSETS = (
     "/assets/js/pages/admin-dashboard.js",
     "/assets/js/pages/admin-issues.js",
     "/assets/js/pages/admin-analysis.js",
+    "/assets/js/pages/admin-priority.js",
     "/assets/js/pages/login.js",
     "/assets/js/pages/register.js",
     "/assets/icons/sprite.svg",
@@ -1057,14 +1058,16 @@ def test_stage64_admin_pages_markup_no_placeholders_and_sld_colors(
         'id="admin-campus-map"',
         'id="dash-category-chart"',
         'id="dash-building-summary"',
+        'id="dash-priority-tbody"',
+        'id="dash-priority-all-link"',
         'id="dash-recent-tbody"',
         'id="admin-detail-drawer"',
         "/assets/js/pages/admin-dashboard.js",
-        "R-08",
     ):
         assert marker in dash_html, f"Eksik genel bakış öğesi: {marker}"
     assert "Aşama 6.1" not in dash_html
     assert "Aşama 6.4'te" not in dash_html
+    assert "R-08) tamamlandığında" not in dash_html
 
     issues_html = adm.get("/yonetim/bildirimler").get_data(as_text=True)
     for marker in (
@@ -1279,6 +1282,254 @@ def test_stage652_analysis_points_truncation_and_priority_medium_label(
         assert body["returned_count"] == 2
         assert len(body["features"]) == 2
         assert body["truncated"] is True
+    finally:
+        if created_ids:
+            with app.app_context():
+                conn = get_db()
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM issues WHERE id = ANY(%s)", (created_ids,))
+                    conn.commit()
+
+
+def test_stage653_admin_priority_markup_dashboard_and_deterministic_api(
+    app: Flask, frontend_users: None
+) -> None:
+    """Aşama 6.5.3 öncelik sayfası, genel bakış entegrasyonu ve deterministik API sırası."""
+    adm = app.test_client()
+    login = adm.post(
+        "/api/auth/login",
+        json={"email": "fe_admin@example.invalid", "password": "AdminPass123!"},
+    )
+    assert login.status_code == 200
+    csrf_adm = login.get_json()["csrf_token"]
+
+    # 1. /yonetim/oncelikler işaretleme doğrulaması (yer tutucu yok, tüm bileşenler var)
+    prio_html = adm.get("/yonetim/oncelikler").get_data(as_text=True)
+    for marker in (
+        'id="admin-synthetic-toggle"',
+        'id="admin-synthetic-banner"',
+        'id="prio-kpi-total"',
+        'id="prio-kpi-high"',
+        'id="prio-kpi-medium"',
+        'id="prio-kpi-low"',
+        'id="priority-formula-details"',
+        'id="prio-f-level"',
+        'id="prio-f-category"',
+        'id="prio-f-status"',
+        'id="prio-f-building"',
+        'id="prio-f-search"',
+        'id="prio-f-sort"',
+        'id="prio-f-reset"',
+        'id="priority-tbody"',
+        'id="priority-detail-drawer"',
+        "Akademik karar destek göstergesi; resmî bakım önceliği değildir.",
+        "65 ≤ skor &lt; 110",
+        "/assets/js/pages/admin-priority.js",
+    ):
+        assert marker in prio_html, f"Eksik bakım öncelikleri öğesi: {marker}"
+    assert "Aşama 6.5'te" not in prio_html
+
+    # 2. JS modülleri bileşen renkleri, teorik maks 245 ve issue_id desteği kontrolü
+    prio_js = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "pages" / "admin-priority.js"
+    ).read_text(encoding="utf-8")
+    for expected in ("#2563EB", "#0D9488", "#8B5CF6", "#D97706", "245", "65 ≤ skor < 110"):
+        assert expected in prio_js, f"admin-priority.js eksik: {expected}"
+
+    analysis_js = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "pages" / "admin-analysis.js"
+    ).read_text(encoding="utf-8")
+    assert 'params.get("analysis")' in analysis_js
+    assert 'params.get("issue_id")' in analysis_js
+
+    # 3. API deterministik sıralama, eşit skor sırası, çözülen hariç tutma ve durum güncelleme
+    created_ids: list[int] = []
+    try:
+        with app.app_context():
+            conn = get_db()
+            with conn.cursor() as cur:
+                cur.execute("SELECT id FROM campuses WHERE code = 'sau_esentepe'")
+                cid = int(cur.fetchone()["id"])
+                cur.execute("SELECT id FROM users WHERE email = 'fe_student@example.invalid'")
+                stu_uid = int(cur.fetchone()["id"])
+                cur.execute("SELECT id FROM users WHERE email = 'fe_admin@example.invalid'")
+                adm_uid = int(cur.fetchone()["id"])
+                cur.execute(
+                    "SELECT id FROM issue_categories ORDER BY priority_weight DESC, id ASC LIMIT 2"
+                )
+                cats = cur.fetchall()
+                cat_hi = int(cats[0]["id"])
+                cat_lo = int(cats[1]["id"])
+                cur.execute(
+                    """
+                    SELECT
+                        id,
+                        ST_X(ST_PointOnSurface(geom)) AS lon,
+                        ST_Y(ST_PointOnSurface(geom)) AS lat
+                    FROM campus_buildings
+                    WHERE name IS NOT NULL
+                    ORDER BY id ASC
+                    LIMIT 2
+                    """
+                )
+                bldgs = cur.fetchall()
+                b0, b1 = bldgs[0], bldgs[1]
+
+                # İki aynı skorlu gerçek aktif kayıt (b1 üzerinde, aynı timestamp ve kategori)
+                cur.execute(
+                    """
+                    INSERT INTO issues (
+                        campus_id, user_id, category_id, building_id, title, description,
+                        status, is_synthetic, geom, created_at
+                    )
+                    VALUES
+                        (
+                            %s, %s, %s, %s, 'Eşit skor A', 'Deterministik sıra A',
+                            'open', FALSE, ST_SetSRID(ST_MakePoint(%s, %s), 4326),
+                            '2026-12-01T10:00:00+00:00'
+                        ),
+                        (
+                            %s, %s, %s, %s, 'Eşit skor B', 'Deterministik sıra B',
+                            'open', FALSE, ST_SetSRID(ST_MakePoint(%s, %s), 4326),
+                            '2026-12-01T10:00:00+00:00'
+                        )
+                    RETURNING id
+                    """,
+                    (
+                        cid,
+                        stu_uid,
+                        cat_lo,
+                        int(b1["id"]),
+                        float(b1["lon"]),
+                        float(b1["lat"]),
+                        cid,
+                        stu_uid,
+                        cat_lo,
+                        int(b1["id"]),
+                        float(b1["lon"]) + 0.0020,
+                        float(b1["lat"]),
+                    ),
+                )
+                tie_ids = [int(r["id"]) for r in cur.fetchall()]
+                created_ids.extend(tie_ids)
+
+                # Daha yüksek skorlu 2 yakın aktif gerçek kayıt (<=12m -> nearby_repeat_score = 8)
+                cur.execute(
+                    """
+                    INSERT INTO issues (
+                        campus_id, user_id, category_id, building_id, title, description,
+                        status, is_synthetic, geom
+                    )
+                    VALUES
+                        (
+                            %s, %s, %s, %s, 'Yakın yüksek A', 'Komşuluk testi A',
+                            'open', FALSE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                        ),
+                        (
+                            %s, %s, %s, %s, 'Yakın yüksek B', 'Komşuluk testi B',
+                            'in_review', FALSE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                        )
+                    RETURNING id
+                    """,
+                    (
+                        cid,
+                        stu_uid,
+                        cat_hi,
+                        int(b0["id"]),
+                        float(b0["lon"]),
+                        float(b0["lat"]),
+                        cid,
+                        stu_uid,
+                        cat_hi,
+                        int(b0["id"]),
+                        float(b0["lon"]) + 0.00008,
+                        float(b0["lat"]),
+                    ),
+                )
+                near_ids = [int(r["id"]) for r in cur.fetchall()]
+                created_ids.extend(near_ids)
+
+                # Yakın yüksek A'ya destek ekle
+                cur.execute(
+                    "INSERT INTO issue_supports (issue_id, user_id) VALUES (%s, %s)",
+                    (near_ids[0], adm_uid),
+                )
+
+                # Çözülmüş gerçek ve aktif sentetik kayıt
+                cur.execute(
+                    """
+                    INSERT INTO issues (
+                        campus_id, user_id, category_id, title, description,
+                        status, is_synthetic, geom
+                    )
+                    VALUES
+                        (
+                            %s, %s, %s, 'Çözülmüş kayıt', 'Öncelikte görünmemeli',
+                            'resolved', FALSE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                        ),
+                        (
+                            %s, %s, %s, 'Sentetik aktif kayıt', 'Kapsam testi',
+                            'open', TRUE, ST_SetSRID(ST_MakePoint(%s, %s), 4326)
+                        )
+                    RETURNING id
+                    """,
+                    (
+                        cid,
+                        stu_uid,
+                        cat_hi,
+                        float(b0["lon"]),
+                        float(b0["lat"]),
+                        cid,
+                        stu_uid,
+                        cat_hi,
+                        float(b1["lon"]),
+                        float(b1["lat"]),
+                    ),
+                )
+                extra_ids = [int(r["id"]) for r in cur.fetchall()]
+                resolved_id, synth_id = extra_ids[0], extra_ids[1]
+                created_ids.extend(extra_ids)
+                conn.commit()
+
+        real_res = adm.get("/api/admin/priority?include_synthetic=false")
+        assert real_res.status_code == 200
+        real_items = real_res.get_json()["items"]
+        real_ids = [int(it["issue_id"]) for it in real_items]
+        assert resolved_id not in real_ids
+        assert synth_id not in real_ids
+        assert near_ids[0] in real_ids and near_ids[1] in real_ids
+        # Deterministik eşit skor sırası: issue_id küçük olan önce gelmeli
+        assert real_ids.index(tie_ids[0]) < real_ids.index(tie_ids[1])
+
+        near_a = next(it for it in real_items if int(it["issue_id"]) == near_ids[0])
+        sb = near_a["score_breakdown"]
+        part_sum = (
+            sb["category_score"]
+            + sb["support_score"]
+            + sb["nearby_repeat_score"]
+            + sb["age_score"]
+        )
+        assert abs(part_sum - near_a["priority_score"]) < 0.02
+        assert sb["nearby_repeat_score"] >= 8.0
+
+        # Sentetik kapsamda sentetik kayıt dahil edilmeli
+        synth_res = adm.get("/api/admin/priority?include_synthetic=true")
+        assert synth_res.status_code == 200
+        synth_ids = [int(it["issue_id"]) for it in synth_res.get_json()["items"]]
+        assert synth_id in synth_ids
+
+        # Yakın yüksek B çözülünce listeden çıkmalı ve Yakın yüksek A'nın yakın tekrar skoru düşmeli
+        patch_res = adm.patch(
+            f"/api/admin/issues/{near_ids[1]}/status",
+            json={"status": "resolved", "note": "Aşama 6.5.3 komşuluk yenileme testi"},
+            headers={"X-CSRF-Token": csrf_adm},
+        )
+        assert patch_res.status_code == 200
+        after_items = adm.get("/api/admin/priority?include_synthetic=false").get_json()["items"]
+        after_ids = [int(it["issue_id"]) for it in after_items]
+        assert near_ids[1] not in after_ids
+        near_a_after = next(it for it in after_items if int(it["issue_id"]) == near_ids[0])
+        assert near_a_after["score_breakdown"]["nearby_repeat_score"] < sb["nearby_repeat_score"]
     finally:
         if created_ids:
             with app.app_context():

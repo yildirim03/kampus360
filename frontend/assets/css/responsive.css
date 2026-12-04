@@ -5,6 +5,10 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .priority-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .dashboard-grid,
   .analysis-workspace,
   .my-issues-layout {
@@ -206,8 +210,14 @@
   }
 
   .admin-issues-table-wrap,
-  #dash-recent-table-wrap {
+  #dash-recent-table-wrap,
+  #dash-priority-table-wrap,
+  .priority-table-wrap {
     display: none !important;
+  }
+
+  .priority-formula-grid {
+    grid-template-columns: 1fr;
   }
 
   .admin-mobile-cards:not([hidden]) {
@@ -365,6 +375,15 @@
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
+  }
+
+  .priority-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .score-breakdown-box {
+    min-width: 0;
   }
 
   .kpi-card {

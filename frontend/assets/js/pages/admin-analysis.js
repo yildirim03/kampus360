@@ -68,11 +68,30 @@ const PRIORITY_LABELS = Object.freeze({
 
 function readInitialUrlState() {
   const params = new URLSearchParams(window.location.search);
-  const rawType = (params.get("analiz") || "heatmap").trim().toLowerCase();
+  const rawType = (params.get("analysis") || params.get("analiz") || "heatmap")
+    .trim()
+    .toLowerCase();
   const rawSynth = (params.get("include_synthetic") || "").trim().toLowerCase();
+  const rawIssueId = (params.get("issue_id") || "").trim();
+  let targetIssueId = null;
+  let invalidIssueId = false;
+  if (rawIssueId) {
+    if (/^[1-9]\d*$/.test(rawIssueId)) {
+      const parsed = Number(rawIssueId);
+      if (Number.isSafeInteger(parsed) && parsed > 0) {
+        targetIssueId = parsed;
+      } else {
+        invalidIssueId = true;
+      }
+    } else {
+      invalidIssueId = true;
+    }
+  }
   return {
     type: ANALYSIS_META[rawType] ? rawType : "heatmap",
     includeSynthetic: rawSynth === "1" || rawSynth === "true" || rawSynth === "yes",
+    targetIssueId,
+    invalidIssueId,
   };
 }
 
@@ -145,6 +164,8 @@ async function initAdminAnalysisPage() {
   const state = {
     analysis: initial.type,
     includeSynthetic: initial.includeSynthetic,
+    pendingIssueId: initial.targetIssueId,
+    invalidIssueId: initial.invalidIssueId,
     categories: [],
     categoryNameByCode: new Map(),
     userBuildingsLayerVisible: true,
@@ -169,8 +190,11 @@ async function initAdminAnalysisPage() {
 
   const syncUrl = () => {
     const q = new URLSearchParams();
-    if (state.analysis !== "heatmap") q.set("analiz", state.analysis);
+    if (state.analysis !== "heatmap") q.set("analysis", state.analysis);
     if (state.includeSynthetic) q.set("include_synthetic", "true");
+    if (state.analysis === "priority" && state.pendingIssueId) {
+      q.set("issue_id", String(state.pendingIssueId));
+    }
     const qs = q.toString();
     window.history.replaceState({}, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
   };
@@ -1165,6 +1189,35 @@ async function initAdminAnalysisPage() {
           });
           summaryEl.appendChild(listWrap);
         }
+
+        // URL'den gelen issue_id parametresini bakım önceliği haritasında doğrula ve odakla
+        if (state.invalidIssueId) {
+          renderAlert(
+            feedbackEl,
+            "warning",
+            "Geçersiz bildirim kimliği (issue_id) parametresi yoksayıldı."
+          );
+          state.invalidIssueId = false;
+        } else if (state.pendingIssueId !== null) {
+          const matched = items.find((it) => Number(it.issue_id) === state.pendingIssueId);
+          if (matched) {
+            analysisLayers.setSelectedKey(`priority:${matched.issue_id}`);
+            renderSelectionDetails("priority_item", matched);
+            if (matched.location) {
+              analysisLayers.focusLonLat(
+                Number(matched.location.lon),
+                Number(matched.location.lat)
+              );
+            }
+            state.pendingIssueId = null;
+          } else {
+            renderAlert(
+              feedbackEl,
+              "warning",
+              `#${state.pendingIssueId} numaralı bildirim bu kapsamda aktif bakım önceliği listesinde bulunamadı (çözülmüş, reddedilmiş veya sentetik kapsam dışında olabilir).`
+            );
+          }
+        }
       }
     } catch (err) {
       if (err && err.name === "AbortError") return;
@@ -1180,6 +1233,10 @@ async function initAdminAnalysisPage() {
     input.addEventListener("change", () => {
       if (!input.checked) return;
       state.analysis = input.value;
+      if (state.analysis !== "priority") {
+        state.pendingIssueId = null;
+        state.invalidIssueId = false;
+      }
       syncUrl();
       renderDescription();
       renderParams();

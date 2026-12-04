@@ -18,6 +18,30 @@ import { createIssuesLayerController } from "../map/issues-layer.js";
 
 const MAP_ISSUE_LIMIT = 200;
 const RECENT_ISSUE_LIMIT = 10;
+const TOP_PRIORITY_LIMIT = 5;
+
+const PRIORITY_BADGE_META = Object.freeze({
+  high: { label: "Yüksek", range: "skor ≥ 110", className: "priority-badge priority-badge--high" },
+  medium: {
+    label: "Orta",
+    range: "65 ≤ skor < 110",
+    className: "priority-badge priority-badge--medium",
+  },
+  low: { label: "Düşük", range: "skor < 65", className: "priority-badge priority-badge--low" },
+});
+
+function createPriorityBadge(level) {
+  const meta = PRIORITY_BADGE_META[level] || {
+    label: String(level || "Belirsiz"),
+    range: "",
+    className: "priority-badge priority-badge--low",
+  };
+  return el("span", {
+    className: meta.className,
+    title: meta.range ? `${meta.label} (${meta.range})` : meta.label,
+    text: meta.label,
+  });
+}
 
 function readInitialSyntheticFlag() {
   const params = new URLSearchParams(window.location.search);
@@ -67,6 +91,12 @@ async function initAdminDashboard() {
   };
   const kpiLinks = document.querySelectorAll("[data-kpi-status]");
   const manageAllLink = document.getElementById("dash-manage-all-link");
+  const priorityAllLink = document.getElementById("dash-priority-all-link");
+
+  const priorityScopeEl = document.getElementById("dash-priority-scope");
+  const priorityTableWrapEl = document.getElementById("dash-priority-table-wrap");
+  const priorityTbodyEl = document.getElementById("dash-priority-tbody");
+  const priorityCardsEl = document.getElementById("dash-priority-cards");
 
   const mapEl = document.getElementById("admin-campus-map");
   const mapScopeEl = document.getElementById("dash-map-scope");
@@ -126,6 +156,13 @@ async function initAdminDashboard() {
       manageAllLink.setAttribute(
         "href",
         includeSynthetic ? `${ROUTES.adminIssues}?include_synthetic=true` : ROUTES.adminIssues
+      );
+    }
+
+    if (priorityAllLink) {
+      priorityAllLink.setAttribute(
+        "href",
+        includeSynthetic ? `${ROUTES.adminPriority}?include_synthetic=true` : ROUTES.adminPriority
       );
     }
   };
@@ -293,6 +330,157 @@ async function initAdminDashboard() {
     }
   };
 
+  const buildAnalysisPriorityUrl = (issueId) => {
+    const q = new URLSearchParams({
+      analysis: "priority",
+      issue_id: String(issueId),
+    });
+    if (includeSynthetic) q.set("include_synthetic", "true");
+    return `${ROUTES.adminAnalysis}?${q.toString()}`;
+  };
+
+  const renderTopPriority = (items) => {
+    if (!priorityTbodyEl || !priorityCardsEl) return;
+    priorityTbodyEl.textContent = "";
+    priorityCardsEl.textContent = "";
+
+    const all = Array.isArray(items) ? items : [];
+    const topItems = all.slice(0, TOP_PRIORITY_LIMIT);
+
+    if (priorityScopeEl) {
+      if (all.length === 0) {
+        priorityScopeEl.textContent =
+          "Bu kapsamda aktif bakım önceliği kaydı bulunmuyor · Akademik karar destek göstergesi; resmî bakım önceliği değildir.";
+      } else {
+        priorityScopeEl.textContent =
+          `Toplam ${all.length} aktif kayıttan en yüksek skorlu ilk ${topItems.length} bildirim · ` +
+          "Akademik karar destek göstergesi; resmî bakım önceliği değildir.";
+      }
+    }
+
+    if (topItems.length === 0) {
+      if (priorityTableWrapEl) priorityTableWrapEl.hidden = false;
+      priorityCardsEl.hidden = true;
+      priorityTbodyEl.appendChild(
+        el("tr", {}, [
+          el("td", {
+            colspan: "7",
+            className: "text-muted",
+            text: "Bu kapsamda aktif bakım önceliği kaydı bulunmuyor (çözülen ve reddedilen kayıtlar hariçtir).",
+          }),
+        ])
+      );
+      return;
+    }
+
+    priorityCardsEl.hidden = false;
+
+    topItems.forEach((item, index) => {
+      const rank = index + 1;
+      const buildingText = formatBuildingName(item.building_id, item.building_name);
+      const scoreText = Number(item.priority_score || 0).toFixed(2);
+      const mapHref = buildAnalysisPriorityUrl(item.issue_id);
+
+      const titleChildren = [
+        el("div", { className: "table-issue-title", text: `#${item.issue_id} · ${item.title}` }),
+      ];
+      if (item.is_synthetic) {
+        titleChildren.push(
+          el("span", {
+            className: "synthetic-badge",
+            text: "Test Verisi",
+            style: "margin-top: 4px;",
+          })
+        );
+      }
+
+      const inspectBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-secondary btn-sm",
+          onClick: () => openDetail(item.issue_id, { focusMap: true, triggerEl: inspectBtn }),
+        },
+        [createIcon("eye", "icon icon-sm"), el("span", { text: "İncele" })]
+      );
+
+      const mapLink = el(
+        "a",
+        {
+          className: "btn btn-ghost btn-sm",
+          href: mapHref,
+          title: "Bakım Önceliği Haritasında göster",
+        },
+        [createIcon("map-pin", "icon icon-sm"), el("span", { text: "Haritada Göster" })]
+      );
+
+      priorityTbodyEl.appendChild(
+        el("tr", { "data-issue-id": String(item.issue_id) }, [
+          el("td", { className: "priority-rank-cell" }, [
+            el("span", { className: "priority-global-rank", text: `#${rank}` }),
+          ]),
+          el("td", {}, titleChildren),
+          el("td", {}, [
+            el("span", { className: "detail-category-chip" }, [
+              el("span", {
+                className: "detail-category-dot",
+                style: item.color_hex ? `background-color: ${item.color_hex};` : undefined,
+                "aria-hidden": "true",
+              }),
+              el("span", { text: item.category_name || item.category_code }),
+            ]),
+          ]),
+          el("td", { text: buildingText }),
+          el("td", { className: "priority-total-cell" }, [
+            el("strong", { className: "priority-total-score", text: scoreText }),
+            el("span", { className: "priority-total-max", text: "/ 245" }),
+          ]),
+          el("td", {}, [createPriorityBadge(item.priority_level)]),
+          el("td", {}, [el("div", { className: "table-actions priority-row-actions" }, [inspectBtn, mapLink])]),
+        ])
+      );
+
+      const mobileInspectBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-primary btn-sm",
+          onClick: () => openDetail(item.issue_id, { focusMap: true, triggerEl: mobileInspectBtn }),
+        },
+        [createIcon("eye", "icon icon-sm"), el("span", { text: "İncele" })]
+      );
+      const mobileMapLink = el(
+        "a",
+        {
+          className: "btn btn-secondary btn-sm",
+          href: mapHref,
+        },
+        [createIcon("map-pin", "icon icon-sm"), el("span", { text: "Haritada Göster" })]
+      );
+
+      const mobileBadges = [createPriorityBadge(item.priority_level), createStatusBadge(item.status)];
+      if (item.is_synthetic) {
+        mobileBadges.push(el("span", { className: "synthetic-badge", text: "Test Verisi" }));
+      }
+
+      priorityCardsEl.appendChild(
+        el("article", { className: "my-issue-mobile-card" }, [
+          el("div", { className: "issue-card-top" }, [
+            el("span", { className: "detail-drawer-id", text: `Sıra #${rank} · #${item.issue_id}` }),
+            el("strong", { className: "priority-total-score", text: `${scoreText} / 245` }),
+          ]),
+          el("div", { className: "badge-row" }, mobileBadges),
+          el("h3", { className: "my-issue-mobile-title", text: item.title }),
+          el("div", {
+            className: "text-xs text-muted",
+            text: `${item.category_name || item.category_code} · ${buildingText}`,
+          }),
+          el("div", { className: "my-issue-mobile-actions" }, [mobileInspectBtn, mobileMapLink]),
+        ])
+      );
+    });
+  };
+
   const renderRecentIssues = (issues, totalCount) => {
     if (!recentTbodyEl || !recentCardsEl) return;
     recentTbodyEl.textContent = "";
@@ -411,12 +599,15 @@ async function initAdminDashboard() {
 
     const synthParam = includeSynthetic ? "true" : "false";
     try {
-      const [statsData, issuesData] = await Promise.all([
+      const [statsData, issuesData, priorityData] = await Promise.all([
         apiRequest(`/api/admin/stats?include_synthetic=${synthParam}`, { signal: controller.signal }),
         apiRequest(
           `/api/admin/issues?sort=newest&limit=${MAP_ISSUE_LIMIT}&offset=0&include_synthetic=${synthParam}`,
           { signal: controller.signal }
         ),
+        apiRequest(`/api/admin/priority?include_synthetic=${synthParam}`, {
+          signal: controller.signal,
+        }),
       ]);
       if (seq !== loadSeq) return;
 
@@ -448,6 +639,7 @@ async function initAdminDashboard() {
         }
       }
 
+      renderTopPriority(priorityData && priorityData.items);
       renderRecentIssues(loadedIssues.slice(0, RECENT_ISSUE_LIMIT), totalIssues);
     } catch (err) {
       if (err && err.name === "AbortError") return;

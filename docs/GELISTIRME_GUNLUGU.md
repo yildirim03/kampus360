@@ -424,3 +424,24 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - Eksik uç durum kontrolleri tamamlandı: (1) Isı haritası `5000` kayıt sınırı ve `truncated: true` uyarısı hem yeni `pytest` regresyon testi (`test_stage652_analysis_points_truncation_and_priority_medium_label`) hem de izole Chrome CDP testiyle doğrulandı; (2) hızlı kapsam/filtre değişikliklerinde `AbortController` + `reqSeq` yarış koşulu koruması (eski isteğin iptal edilip son kapsamın korunması) Chrome CDP ile doğrulandı; (3) ağ hatası durumunda katmanların temizlenmesi, hata kutusu ve `Tekrar Dene` ile tam toparlanma Chrome CDP ile doğrulandı (0 konsol/JS hatası).
   - `R-08`, `R-09` ve `R-10` risklerinin kapanışı korundu. Analiz panelinin kaydırma ergonomisi, mesafe etiketlerinin bina isimleriyle örtüşmesi ve çok yakın/örtüşen işaretçilerin seçilebilirliği maddeleri erişilebilirlik ve teslim öncesi test verisi hijyeniyle birlikte Aşama 6.6 takip listesine işlendi.
   - Son doğrulama: **54/54 `pytest`**, `ruff check` **0 hata**, `verify_geoserver.py` **8/8 katman**; geliştirme verileri, fotoğraf ve yedekler korundu; Aşama 6.5.3'e geçilmeden WSL Git üzerinden yerel commit alındı.
+
+
+---
+
+### 2026-12-03 — Aşama 6.5.3: Bakım Öncelikleri ve Karar Destek Sistemi
+- **Bakım Öncelikleri Ekranı (`/yonetim/oncelikler`):**
+  - `frontend/pages/admin-priority.html`, `frontend/assets/js/pages/admin-priority.js`, `frontend/assets/css/components.css` ve `frontend/assets/css/responsive.css` ile `GET /api/admin/priority` verisine bağlı karar destek ekranı oluşturuldu.
+  - 4 tıklanabilir KPI kartı (Toplam Aktif, Yüksek `skor ≥ 110`, Orta `65 ≤ skor < 110`, Düşük `skor < 65`), açılıp kapanabilen **"Skor Nasıl Hesaplanıyor?"** açıklaması (teorik maksimum `245`, 4 bileşen formülü ve akademik uyarı), 4 renkli açıklanabilir yatay skor çubukları (`#2563EB` Kategori, `#0D9488` Destek, `#8B5CF6` Yakın tekrar, `#D97706` Süre) + etiketli sayısal değerler, 5 filtre + sıralama + sayfalama (`15`/sayfa), **Genel Sıra (`Genel #N`)** korunumu, sentetik veri anahtarı, `AbortController` + `loadSeq` yarış koşulu koruması, sıfır kayıt ve ağ hatası/`Tekrar Dene` akışı eklendi.
+  - Ortak `createIssueDetailPanel({ mode: "admin" })` çekmecesi bağlandı; durum güncellemesi sonrası yakın komşuluk skorları dahil tüm öncelik verisi yeniden yüklenir ve çözülen/reddedilen kayıtlar listeden çıkarılır.
+- **Analiz Haritası ve Genel Bakış Entegrasyonu:**
+  - `frontend/assets/js/pages/admin-analysis.js` üzerinde `?analysis=priority` ve doğrulanmış `issue_id` URL parametresi desteği eklendi; ilgili bildirim odaklanıp seçilir, geçersiz veya kapsam dışı/çözülmüş `issue_id` için uyarı gösterilir. Diğer 5 analiz türüne dokunulmadı.
+  - `frontend/pages/admin-dashboard.html` ve `frontend/assets/js/pages/admin-dashboard.js` içindeki geçici R-08 bekleniyor notu kaldırıldı; mevcut **Son Bildirimler** tablosu korunarak en yüksek skorlu ilk 5 aktif bildirim için kompakt **Öncelikli Bakım Talepleri** bölümü ve **Tüm Bakım Önceliklerini Gör** bağlantısı eklendi.
+- **Doğrulama Sonuçları:**
+  - `pytest` (`test_stage653_admin_priority_markup_dashboard_and_deterministic_api` eklendi): **55/55 PASSED**.
+  - `ruff check backend tests scripts/create_admin.py scripts/verify_geoserver.py`: **0 hata**.
+  - `scripts/verify_geoserver.py`: **8/8 katman** doğrulandı.
+  - İzole `kampus360_test` sunucusu üzerinde Headless Chrome CDP: KPI eşleşmesi, formül açıklaması, 4 skor bileşeni, filtre/arama/sıralama/sayfalama, `Genel #N` korunumu, sentetik kapsam, yarış koşulu, sıfır kayıt, ağ hatası/`Tekrar Dene`, durum güncelleme sonrası yenileme, `/yonetim/analiz?analysis=priority&issue_id=...` odaklama + geçersiz/çözülmüş uyarıları, `/yonetim` ilk 5 öncelikli talep ve 5 çözünürlükte (`1920×1080`, `1366×768`, `900×1024`, `390×844`, `320×568`) yatay taşma `false` + **0 konsol/JS hatası** doğrulandı; canlı geliştirme veritabanı, fotoğraf ve yedekler korundu.
+- **2026-12-04 — Aşama 6.5.3 Kapanış ve Kullanıcı Onayı:**
+  - Kullanıcı Bakım Öncelikleri ve Karar Destek Sistemi ekranını tarayıcı üzerinde inceleyerek sentetik veri kapsamı, skor hesaplama açıklaması, öncelik kartlarıyla filtreleme, haritada odaklanma, bildirim detay çekmecesi ve yönetici genel bakışındaki öncelikli bakım talepleri bölümü için **6 son manuel kontrolü** tamamladı ve mevcut tasarımı ile işlevleri onayladı.
+  - `R-08`, `R-09` ve `R-10` risklerinin kapanışı korundu; Bakım Öncelikleri ekranındaki sıralama seçim kutusu (`#prio-f-sort`) metin kesilmesi sorunu mevcut erişilebilirlik, mobil/dokunmatik kullanım, örtüşen işaretçiler, analiz paneli ergonomisi, etiket çakışması ve teslim öncesi geliştirme verisi hijyeni takipleriyle birlikte Aşama 6.6 takip listesine işlendi.
+  - Kapanış doğrulaması: **55/55 `pytest`**, `ruff check` **0 hata**, `verify_geoserver.py` **8/8 katman**; geliştirme veritabanı, fotoğraf ve yerel yedekler korundu; Aşama 6.6'ya geçilmeden WSL Git üzerinden yerel commit alındı.

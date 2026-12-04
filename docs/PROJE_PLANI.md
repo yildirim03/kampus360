@@ -135,8 +135,8 @@ Kampüs360, bireysel olarak geliştirilebilir, her aşamada test edilebilir, aka
   - **Yönetici Arayüzü:** Çoklu filtreli (kategori, durum, bina, tarih) bildirim listesi + harita senkronizasyonu (CQL filtreleme destekli), durum güncelleme ve açıklama ekleme, kategori/bina istatistik grafikleri, sorun yoğunluk haritası (OpenLayers Heatmap katmanı), benzer/yakın bildirim grupları görünümü ve bakım önceliği tablosu.
   - **Aşama 6.5 Alt Kırılımı:**
     - `6.5.1` *(Tamamlandı — `b2c8f52`)*: Mekânsal analiz altyapısı, `005` migration ile R-08 sentetik veri tutarlılığı çözümü ve yönetici analiz API'leri (`points`, `density-grid`, `building-stats`, `buffers`, güncellenen `priority`/`clusters`/`buffer-analysis`/`issues`).
-    - `6.5.2` *(Tamamlandı ve Onaylandı)*: İnteraktif Mekânsal Analiz Merkezi (`/yonetim/analiz` — 6 analiz ailesi, etkileşimli metrik tampon, kapsam senkronizasyonu) ve R-10 `issue_buffers_30m.sld` renk uyumu.
-    - `6.5.3` *(Planlandı)*: Bakım Öncelikleri ve Karar Destek Sistemi (`/yonetim/oncelikler` ve genel bakış öncelik bağlantısı).
+    - `6.5.2` *(Tamamlandı — `741900b`)*: İnteraktif Mekânsal Analiz Merkezi (`/yonetim/analiz` — 6 analiz ailesi, etkileşimli metrik tampon, kapsam senkronizasyonu) ve R-10 `issue_buffers_30m.sld` renk uyumu.
+    - `6.5.3` *(Tamamlandı ve Onaylandı)*: Bakım Öncelikleri ve Karar Destek Sistemi (`/yonetim/oncelikler`, `/yonetim` ilk 5 öncelikli talep bölümü ve `/yonetim/analiz?analysis=priority&issue_id=...` odaklama entegrasyonu).
   - Akademik sorumluluk/pilot proje uyarısının arayüz altbilgisinde açıkça yer alması.
 - **Teslimatlar:** Responsive, sade, erişilebilir Türkçe Web CBS arayüzü.
 - **Kabul Kriterleri:**
