@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from datetime import date
 from typing import Any
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 
 from app.db import get_db
 from app.routes.issues import VALID_STATUSES, _parse_bool_arg, _parse_coordinates
@@ -16,6 +18,7 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 
 ADMIN_ISSUES_MAX_LIMIT = 250
+ADMIN_EXPORT_MAX_LIMIT = 5000
 MAX_ANALYSIS_POINTS = 5000
 ACTIVE_STATUSES = ("open", "in_review", "planned")
 ADMIN_SORT_SQL = {
@@ -23,6 +26,7 @@ ADMIN_SORT_SQL = {
     "newest": "i.created_at DESC, i.id DESC",
     "oldest": "i.created_at ASC, i.id ASC",
 }
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
 def _scope_label(include_synthetic: bool) -> str:
@@ -48,10 +52,15 @@ def _parse_iso_date(raw: str | None) -> date | None:
         return None
 
 
-@admin_bp.get("/issues")
-@admin_required
-def admin_list_issues():
-    """Yönetici için çoklu filtreli ve sayfalı bildirim listesi."""
+def _csv_safe_cell(value: Any) -> Any:
+    """Excel/Calc formül enjeksiyonunu önlemek için tehlikeli metin öneklerini etkisizleştirir."""
+    if isinstance(value, str) and value.startswith(CSV_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
+
+def _build_admin_issues_filters() -> tuple[dict[str, Any] | None, tuple[Response, int] | None]:
+    """Yönetici bildirim listesi ve dışa aktarma uç noktaları için ortak filtre doğrulaması."""
     status_filter = request.args.get("status", "").strip()
     category_code = request.args.get("category_code", "").strip()
     building_id_raw = request.args.get("building_id", "").strip()
@@ -61,46 +70,34 @@ def admin_list_issues():
     sort_key = request.args.get("sort", "priority").strip().lower() or "priority"
 
     if status_filter and status_filter not in VALID_STATUSES:
-        return jsonify({"error": "Geçersiz bildirim durumu filtresi."}), 400
+        return None, (jsonify({"error": "Geçersiz bildirim durumu filtresi."}), 400)
 
     if sort_key not in ADMIN_SORT_SQL:
-        return jsonify(
-            {
-                "error": (
-                    "Geçersiz sıralama parametresi (sort). "
-                    "İzinli değerler: priority, newest, oldest."
-                )
-            }
-        ), 400
+        return None, (
+            jsonify(
+                {
+                    "error": (
+                        "Geçersiz sıralama parametresi (sort). "
+                        "İzinli değerler: priority, newest, oldest."
+                    )
+                }
+            ),
+            400,
+        )
 
     building_id: int | None = None
     if building_id_raw:
         try:
             building_id = int(building_id_raw)
         except ValueError:
-            return jsonify({"error": "Geçersiz bina kimliği (building_id)."}), 400
+            return None, (jsonify({"error": "Geçersiz bina kimliği (building_id)."}), 400)
 
     date_from = _parse_iso_date(date_from_raw)
     date_to = _parse_iso_date(date_to_raw)
     if (date_from_raw and date_from is None) or (date_to_raw and date_to is None):
-        return jsonify({"error": "Tarih filtreleri YYYY-MM-DD biçiminde olmalıdır."}), 400
+        return None, (jsonify({"error": "Tarih filtreleri YYYY-MM-DD biçiminde olmalıdır."}), 400)
     if date_from is not None and date_to is not None and date_from > date_to:
-        return jsonify({"error": "Başlangıç tarihi bitiş tarihinden büyük olamaz."}), 400
-
-    limit_raw = request.args.get("limit", "").strip()
-    offset_raw = request.args.get("offset", "").strip()
-    try:
-        limit = int(limit_raw) if limit_raw else ADMIN_ISSUES_MAX_LIMIT
-        offset = int(offset_raw) if offset_raw else 0
-    except ValueError:
-        return jsonify({"error": "Geçersiz sayfalama parametresi (limit/offset)."}), 400
-
-    if limit < 1 or limit > ADMIN_ISSUES_MAX_LIMIT:
-        return jsonify(
-            {"error": f"limit parametresi 1 ile {ADMIN_ISSUES_MAX_LIMIT} arasında olmalıdır."}
-        ), 400
-    if offset < 0:
-        return jsonify({"error": "offset parametresi 0 veya daha büyük olmalıdır."}), 400
+        return None, (jsonify({"error": "Başlangıç tarihi bitiş tarihinden büyük olamaz."}), 400)
 
     conditions = ["c.code = %s"]
     params: list[Any] = [current_app.config.get("DEFAULT_CAMPUS_CODE", "sau_esentepe")]
@@ -123,8 +120,44 @@ def admin_list_issues():
         conditions.append("i.created_at::date <= %s")
         params.append(date_to)
 
-    where_sql = " AND ".join(conditions)
-    order_sql = ADMIN_SORT_SQL[sort_key]
+    return {
+        "include_synthetic": include_synthetic,
+        "sort_key": sort_key,
+        "where_sql": " AND ".join(conditions),
+        "order_sql": ADMIN_SORT_SQL[sort_key],
+        "params": params,
+    }, None
+
+
+@admin_bp.get("/issues")
+@admin_required
+def admin_list_issues():
+    """Yönetici için çoklu filtreli ve sayfalı bildirim listesi."""
+    filters, err_resp = _build_admin_issues_filters()
+    if err_resp is not None:
+        return err_resp
+    assert filters is not None
+
+    limit_raw = request.args.get("limit", "").strip()
+    offset_raw = request.args.get("offset", "").strip()
+    try:
+        limit = int(limit_raw) if limit_raw else ADMIN_ISSUES_MAX_LIMIT
+        offset = int(offset_raw) if offset_raw else 0
+    except ValueError:
+        return jsonify({"error": "Geçersiz sayfalama parametresi (limit/offset)."}), 400
+
+    if limit < 1 or limit > ADMIN_ISSUES_MAX_LIMIT:
+        return jsonify(
+            {"error": f"limit parametresi 1 ile {ADMIN_ISSUES_MAX_LIMIT} arasında olmalıdır."}
+        ), 400
+    if offset < 0:
+        return jsonify({"error": "offset parametresi 0 veya daha büyük olmalıdır."}), 400
+
+    include_synthetic = filters["include_synthetic"]
+    sort_key = filters["sort_key"]
+    where_sql = filters["where_sql"]
+    order_sql = filters["order_sql"]
+    params = filters["params"]
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute(
@@ -221,6 +254,164 @@ def admin_list_issues():
         ),
         200,
     )
+
+
+@admin_bp.get("/issues/export")
+@admin_required
+def admin_export_issues():
+    """Filtrelenmiş bildirimleri CSV veya GeoJSON (EPSG:4326) olarak dışa aktarır (IG-01)."""
+    export_format = request.args.get("format", "csv").strip().lower() or "csv"
+    if export_format not in {"csv", "geojson"}:
+        return (
+            jsonify(
+                {"error": "Geçersiz dışa aktarma biçimi (format). İzinli: csv, geojson."}
+            ),
+            400,
+        )
+
+    filters, err_resp = _build_admin_issues_filters()
+    if err_resp is not None:
+        return err_resp
+    assert filters is not None
+
+    include_synthetic = filters["include_synthetic"]
+    where_sql = filters["where_sql"]
+    order_sql = filters["order_sql"]
+    params = filters["params"]
+
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT
+                i.id,
+                cat.code AS category_code,
+                cat.name AS category_name,
+                i.building_id,
+                b.name AS building_name,
+                i.title,
+                i.status,
+                i.is_synthetic,
+                ST_X(i.geom) AS lon,
+                ST_Y(i.geom) AS lat,
+                COALESCE(sup.cnt, 0) AS support_count,
+                pr.priority_score,
+                i.created_at
+            FROM issues i
+            JOIN campuses c ON c.id = i.campus_id
+            JOIN issue_categories cat ON cat.id = i.category_id
+            LEFT JOIN campus_buildings b ON b.id = i.building_id
+            LEFT JOIN (
+                SELECT issue_id, COUNT(*) AS cnt
+                FROM issue_supports
+                GROUP BY issue_id
+            ) sup ON sup.issue_id = i.id
+            LEFT JOIN fn_issue_priority(%s) pr ON pr.issue_id = i.id
+            WHERE {where_sql}
+            ORDER BY {order_sql}
+            LIMIT %s
+            """,
+            [include_synthetic, *params, ADMIN_EXPORT_MAX_LIMIT],
+        )
+        rows = cur.fetchall()
+
+    scope_tag = "gercek_ve_sentetik" if include_synthetic else "yalnizca_gercek"
+    if export_format == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "id",
+                "baslik",
+                "kategori",
+                "durum",
+                "bina",
+                "boylam",
+                "enlem",
+                "destek_sayisi",
+                "oncelik_skoru",
+                "sentetik",
+                "olusturma_tarihi",
+            ]
+        )
+        for r in rows:
+            building_label = (
+                r["building_name"]
+                if r["building_name"]
+                else (
+                    f"İsimsiz OSM binası (#{r['building_id']})"
+                    if r["building_id"]
+                    else "Açık alan"
+                )
+            )
+            writer.writerow(
+                [
+                    int(r["id"]),
+                    _csv_safe_cell(r["title"]),
+                    _csv_safe_cell(r["category_name"]),
+                    _csv_safe_cell(r["status"]),
+                    _csv_safe_cell(building_label),
+                    f"{float(r['lon']):.6f}",
+                    f"{float(r['lat']):.6f}",
+                    int(r["support_count"]),
+                    f"{float(r['priority_score']):.1f}" if r["priority_score"] is not None else "",
+                    "evet" if r["is_synthetic"] else "hayir",
+                    _csv_safe_cell(r["created_at"].isoformat()),
+                ]
+            )
+        payload_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+        resp = Response(payload_bytes, status=200, content_type="text/csv; charset=utf-8")
+        resp.headers["Content-Disposition"] = (
+            f'attachment; filename="kampus360_bildirimler_{scope_tag}.csv"'
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    features = [
+        {
+            "type": "Feature",
+            "id": int(r["id"]),
+            "geometry": {
+                "type": "Point",
+                "coordinates": [float(r["lon"]), float(r["lat"])],
+            },
+            "properties": {
+                "id": int(r["id"]),
+                "title": r["title"],
+                "category_code": r["category_code"],
+                "category_name": r["category_name"],
+                "status": r["status"],
+                "building_id": int(r["building_id"]) if r["building_id"] is not None else None,
+                "building_name": r["building_name"],
+                "support_count": int(r["support_count"]),
+                "priority_score": (
+                    float(r["priority_score"]) if r["priority_score"] is not None else None
+                ),
+                "is_synthetic": bool(r["is_synthetic"]),
+                "created_at": r["created_at"].isoformat(),
+            },
+        }
+        for r in rows
+    ]
+    geojson_body = json.dumps(
+        {
+            "type": "FeatureCollection",
+            "scope": _scope_label(include_synthetic),
+            "count": len(features),
+            "features": features,
+        },
+        ensure_ascii=False,
+    )
+    resp = Response(
+        geojson_body.encode("utf-8"),
+        status=200,
+        content_type="application/geo+json; charset=utf-8",
+    )
+    resp.headers["Content-Disposition"] = (
+        f'attachment; filename="kampus360_bildirimler_{scope_tag}.geojson"'
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @admin_bp.patch("/issues/<int:issue_id>/status")

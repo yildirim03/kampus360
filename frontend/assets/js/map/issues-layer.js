@@ -37,6 +37,7 @@ export function createIssuesLayerController({
   campusMap,
   isPickingActive,
   onSelectIssue,
+  onEmptyClick,
 }) {
   const ol = window.ol;
   if (!ol || !campusMap) {
@@ -337,6 +338,9 @@ export function createIssuesLayerController({
     const hits = collectHitsAtPixel(evt.pixel);
     if (hits.length === 0) {
       overlapPicker.close();
+      if (typeof onEmptyClick === "function") {
+        onEmptyClick(evt);
+      }
       return;
     }
 

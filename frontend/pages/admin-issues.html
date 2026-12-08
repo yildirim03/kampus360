@@ -95,10 +95,22 @@
           <p id="admin-issues-scope" class="text-sm text-muted" style="margin: 0;" aria-live="polite">
             Bildirimler yükleniyor...
           </p>
-          <div id="admin-issues-pagination" class="admin-pagination" hidden>
-            <button type="button" id="admin-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
-            <span id="admin-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
-            <button type="button" id="admin-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+          <div class="admin-toolbar-right">
+            <div class="admin-export-actions" role="group" aria-label="Bildirim listesini dışa aktar">
+              <button type="button" id="adm-export-csv" class="btn btn-secondary btn-sm">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
+                <span>CSV İndir</span>
+              </button>
+              <button type="button" id="adm-export-geojson" class="btn btn-secondary btn-sm">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
+                <span>GeoJSON İndir</span>
+              </button>
+            </div>
+            <div id="admin-issues-pagination" class="admin-pagination" hidden>
+              <button type="button" id="admin-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+              <span id="admin-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
+              <button type="button" id="admin-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+            </div>
           </div>
         </div>
 

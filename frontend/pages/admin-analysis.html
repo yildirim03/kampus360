@@ -111,7 +111,13 @@
             </section>
 
             <section class="analysis-block" aria-label="Sonuç özeti">
-              <h3 class="analysis-sub-title">Sonuç Özeti</h3>
+              <div class="analysis-block-head">
+                <h3 class="analysis-sub-title">Sonuç Özeti</h3>
+                <button type="button" id="analysis-export-geojson" class="btn btn-secondary btn-sm">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
+                  <span>GeoJSON İndir</span>
+                </button>
+              </div>
               <div id="analysis-summary" class="analysis-summary" aria-live="polite">
                 <div class="list-state-box" role="status">
                   <span>Analiz hazırlanıyor...</span>

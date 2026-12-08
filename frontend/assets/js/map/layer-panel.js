@@ -110,9 +110,11 @@ export function mountLayerPanel({
   ]);
 
   const checkboxes = new Map();
+  const sliders = new Map();
   const list = el("div", { className: "layer-panel-list" });
   rows.forEach((row) => {
     const inputId = `layer-toggle-${row.id}`;
+    const sliderId = `layer-opacity-${row.id}`;
     const checkbox = el("input", {
       type: "checkbox",
       id: inputId,
@@ -120,8 +122,39 @@ export function mountLayerPanel({
     });
     checkbox.checked = row.checked;
     checkboxes.set(row.id, checkbox);
+
+    const initialPct = Math.round(
+      (typeof campusMap.getLayerOpacity === "function" ? campusMap.getLayerOpacity(row.id) : 1) * 100
+    );
+    const valueSpan = el("span", {
+      className: "layer-opacity-value",
+      text: `${initialPct}%`,
+    });
+    const slider = el("input", {
+      type: "range",
+      id: sliderId,
+      className: "layer-opacity-slider",
+      min: "10",
+      max: "100",
+      step: "5",
+      value: String(initialPct),
+      "aria-label": `${row.label} opaklık`,
+    });
+    slider.value = String(initialPct);
+    slider.disabled = !checkbox.checked;
+    sliders.set(row.id, slider);
+
+    slider.addEventListener("input", () => {
+      const pct = Number(slider.value);
+      valueSpan.textContent = `${pct}%`;
+      if (typeof campusMap.setLayerOpacity === "function") {
+        campusMap.setLayerOpacity(row.id, pct / 100);
+      }
+    });
+
     checkbox.addEventListener("change", () => {
       campusMap.setLayerVisible(row.id, checkbox.checked);
+      slider.disabled = !checkbox.checked;
       if (typeof onUserLayerToggle === "function") {
         onUserLayerToggle(row.id, checkbox.checked);
       }
@@ -135,7 +168,14 @@ export function mountLayerPanel({
         el("span", { className: "layer-row-hint", text: row.hint }),
       ]),
     ]);
-    list.appendChild(itemEl);
+
+    const opacityRow = el("div", { className: "layer-opacity-row" }, [
+      el("label", { className: "layer-opacity-label", for: sliderId, text: "Opaklık" }),
+      slider,
+      valueSpan,
+    ]);
+
+    list.appendChild(el("div", { className: "layer-row-group" }, [itemEl, opacityRow]));
   });
 
   // 5 Bildirim Durumu Lejantı (yalnızca bildirim katmanı aktifse göster)
@@ -194,6 +234,8 @@ export function mountLayerPanel({
   const syncLayerCheckbox = (layerId, checked) => {
     const cb = checkboxes.get(layerId);
     if (cb) cb.checked = Boolean(checked);
+    const sl = sliders.get(layerId);
+    if (sl) sl.disabled = !checked;
   };
 
   return { setOpen, syncLayerCheckbox };

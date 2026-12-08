@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QGIS 3.44 (PyQGIS) ile Kampüs360 proje dosyasını (.qgz) oluşturur ve geometri geçerliliğini doğrular.
+"""QGIS 3.44 (PyQGIS) ile Kampüs360 proje dosyasını (.qgz) oluşturur ve geometriyi doğrular.
 
 Çalıştırma (Windows QGIS 3.44.15):
   "C:\\Program Files\\QGIS 3.44.15\\bin\\python-qgis-ltr.bat" scripts\\build_qgis_project.py
@@ -205,7 +205,8 @@ def main() -> int:
             osm_layer = QgsRasterLayer(osm_uri, "OpenStreetMap Altlık", "wms")
 
             # Katmanları açıkça yukarıdan aşağıya doğru katman ağacına ekle:
-            # 1. Yaya yolları -> 2. Araç yolları -> 3. Kampüs binaları -> 4. Kampüs sınırı -> 5. OSM altlık
+            # 1. Yaya yolları -> 2. Araç yolları -> 3. Kampüs binaları
+            # -> 4. Kampüs sınırı -> 5. OSM altlık
             root = project.layerTreeRoot()
             for vlayer in loaded_layers:
                 project.addMapLayer(vlayer, False)

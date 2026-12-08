@@ -12,6 +12,7 @@ Tüm uç noktalar `/api/` öneki altındadır ve UTF-8 Türkçe JSON döndürür
 - **CSRF Koruması:** Giriş gerektiren tüm durum değiştiren isteklerde (`POST`, `PATCH`, `DELETE`) `X-CSRF-Token` başlığı zorunludur. Geçerli anahtar `/api/auth/login`, `/api/auth/register` veya `/api/auth/me` yanıtındaki `csrf_token` alanından alınır. Eksik veya geçersiz anahtar `403 Forbidden` döndürür.
 - **Sentetik Veri Ayrımı:** `GET /api/issues`, `GET /api/admin/issues`, `GET /api/admin/stats`, `GET /api/admin/priority`, `GET /api/admin/clusters`, `GET /api/admin/buffer-analysis` ve tüm `GET /api/admin/analysis/*` uç noktaları varsayılan olarak **`include_synthetic=false`** (`scope: "real_only"`) ile yalnızca gerçek bildirimleri değerlendirir. Sentetik test kayıtları yalnızca `?include_synthetic=true` (`scope: "real_and_synthetic"`) ile açıkça talep edilirse dahil edilir; R-08 çözümüyle toplulaştırma, komşuluk sayımı (`nearby_open_count`, `cluster_size`) ve yoğunluk ızgarası da seçilen kapsamdan hesaplanır.
 - **Kişisel Veri Koruması:** Kamusal bildirim listesi, detay ve GeoServer proxy uç noktaları başka kullanıcıların e-posta adreslerini, tam adlarını veya parola özetlerini asla döndürmez.
+- **Hız Sınırlandırma (`IOG-05`):** Kimlik doğrulama (`POST /api/auth/register`, `POST /api/auth/login` — varsayılan `15 istek / 60 sn`) ve sorun bildirme (`POST /api/issues` — varsayılan `10 istek / 60 sn`) uç noktalarında kayan pencere hız sınırlandırma uygulanır; sınır aşımında `429 Too Many Requests` ve `Retry-After` başlığı döndürülür.
 
 ---
 
@@ -28,8 +29,8 @@ Tüm uç noktalar `/api/` öneki altındadır ve UTF-8 Türkçe JSON döndürür
 
 | Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
 | :--- | :--- | :---: | :---: | :--- |
-| `POST` | `/api/auth/register` | Herkese açık | Hayır | Yeni hesap oluşturur (her zaman `student` rolü; parola ≥ 8 karakter + harf + rakam, `scrypt` özetli) (`201` / `400` / `409`) |
-| `POST` | `/api/auth/login` | Herkese açık | Hayır | E-posta ve parola ile oturum açar, yeni `csrf_token` döndürür (`200` / `401`) |
+| `POST` | `/api/auth/register` | Herkese açık | Hayır | Yeni hesap oluşturur (her zaman `student` rolü; parola ≥ 8 karakter + harf + rakam, `scrypt` özetli, hız sınırlı) (`201` / `400` / `409` / `429`) |
+| `POST` | `/api/auth/login` | Herkese açık | Hayır | E-posta ve parola ile oturum açar, yeni `csrf_token` döndürür (hız sınırlı) (`200` / `401` / `429`) |
 | `POST` | `/api/auth/logout` | Girişli | **Evet** | Aktif oturumu kapatır (`200`) |
 | `GET` | `/api/auth/me` | Herkese açık | Hayır | Oturum durumunu, kullanıcı özetini ve aktif `csrf_token`'ı döndürür (`200`) |
 
@@ -42,7 +43,7 @@ Tüm uç noktalar `/api/` öneki altındadır ve UTF-8 Türkçe JSON döndürür
 | `GET` | `/api/issues` | Herkese açık | Hayır | Bildirim listesi (`status`, `category_code`, `building_id`, `include_synthetic`, `limit` 1–200, `offset` ≥ 0); deterministik sıralama (`created_at DESC, id DESC`), dönen `count` ve filtrelenmiş toplam `total_count` |
 | `GET` | `/api/issues/mine` | Girişli | Hayır | Yalnızca oturum açmış kullanıcının kendi oluşturduğu bildirimler |
 | `GET` | `/api/issues/nearby` | Herkese açık | Hayır | `lon`, `lat`, `category_code`, `radius_m` (5–200, varsayılan 30) ile kampüs içi kontrolü (`fn_is_point_in_campus`), en yakın bina (`fn_find_nearest_building`) ve benzer açık bildirim uyarısı (`fn_find_nearby_similar_issues`) |
-| `POST` | `/api/issues` | Girişli | **Evet** | Yeni bildirim oluşturur (`application/json` veya `multipart/form-data` + opsiyonel `photo`). Kampüs dışı konum `422` ile reddedilir; otomatik bina eşleşmesi ve 30 m benzer bildirim bilgisi döner (`201`) |
+| `POST` | `/api/issues` | Girişli | **Evet** | Yeni bildirim oluşturur (`application/json` veya `multipart/form-data` + opsiyonel `photo`, hız sınırlı). Kampüs dışı konum `422` ile reddedilir; otomatik bina eşleşmesi ve 30 m benzer bildirim bilgisi döner (`201` / `429`) |
 | `GET` | `/api/issues/<id>` | Herkese açık | Hayır | Bildirim detayı ve anonimleştirilmiş durum geçmişi (`status_history`) (`200` / `404`) |
 | `POST` | `/api/issues/<id>/support` | Girişli | **Evet** | Bildirimi kullanıcı başına en fazla bir kez destekler (`201` yeni / `200` zaten destekli) |
 | `DELETE` | `/api/issues/<id>/support` | Girişli | **Evet** | Kullanıcının kendi desteğini geri alır (`200`) |
@@ -63,6 +64,7 @@ Tüm `/api/admin/*` uç noktaları **`admin` rolü** gerektirir (anonim -> `401`
 | Yöntem | Uç Nokta | Yetki | CSRF | Açıklama |
 | :--- | :--- | :---: | :---: | :--- |
 | `GET` | `/api/admin/issues` | Yönetici | Hayır | Çoklu filtreli (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`), sayfalı (`limit` 1–250, `offset` ≥ 0) ve sıralamalı (`sort`: `priority` [varsayılan], `newest`, `oldest` + `id` tie-breaker) bildirim listesi; dönen `count` ve filtrelenmiş toplam `total_count` (`date_from > date_to` -> `400`). `priority_score`/`priority_level` ve `sort=priority` aktif `include_synthetic` kapsamıyla `fn_issue_priority` üzerinden hesaplanır |
+| `GET` | `/api/admin/issues/export` | Yönetici | Hayır | Filtrelenmiş bildirimleri (`status`, `category_code`, `building_id`, `date_from`, `date_to`, `include_synthetic`, `sort`, en fazla 5000 kayıt) `format=csv` (UTF-8 BOM + formül enjeksiyon korumalı) veya `format=geojson` (`EPSG:4326` `FeatureCollection`) olarak indirir (`200` / `400`) |
 | `PATCH` | `/api/admin/issues/<id>/status` | Yönetici | **Evet** | Bildirim durumunu (`open`, `in_review`, `planned`, `resolved`, `rejected`) günceller ve `issue_status_history` kaydı ekler (`200`) |
 | `GET` | `/api/admin/stats` | Yönetici | Hayır | Durum, kategori ve bina bazında özet istatistikler (varsayılan `include_synthetic=false`) |
 | `GET` | `/api/admin/priority` | Yönetici | Hayır | `fn_issue_priority(include_synthetic)` üzerinden kapsam-tutarlı açıklanabilir bakım önceliği sıralaması (`campus_code`, `scope`, `total_count`, `score_breakdown`; resmî üniversite değerlendirmesi değildir) |

@@ -47,6 +47,15 @@ class BaseConfig:
         self.SESSION_COOKIE_HTTPONLY = True
         self.SESSION_COOKIE_SAMESITE = "Lax"
 
+        self.RATE_LIMIT_ENABLED = (
+            os.getenv("RATE_LIMIT_ENABLED", "true").strip().lower()
+            not in {"0", "false", "no"}
+        )
+        self.RATE_LIMIT_AUTH_MAX = int(os.getenv("RATE_LIMIT_AUTH_MAX", "15"))
+        self.RATE_LIMIT_AUTH_WINDOW = int(os.getenv("RATE_LIMIT_AUTH_WINDOW", "60"))
+        self.RATE_LIMIT_ISSUE_MAX = int(os.getenv("RATE_LIMIT_ISSUE_MAX", "10"))
+        self.RATE_LIMIT_ISSUE_WINDOW = int(os.getenv("RATE_LIMIT_ISSUE_WINDOW", "60"))
+
     @property
     def DB_CONNINFO(self) -> dict[str, object]:
         return {
@@ -73,3 +82,6 @@ class TestingConfig(BaseConfig):
         self.DB_PASSWORD = os.getenv("TEST_DB_PASSWORD", "")
         if not self.SECRET_KEY:
             self.SECRET_KEY = "test-only-ephemeral-secret-key"
+        # Mevcut entegrasyon testlerini etkilememek için testlerde varsayılan kapalıdır;
+        # hız sınırlandırma testleri bu ayarı açıkça etkinleştirir.
+        self.RATE_LIMIT_ENABLED = False

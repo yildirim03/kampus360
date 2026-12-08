@@ -473,3 +473,22 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - Kullanıcı Aşama 6.6 kapsamında yapılan tüm iyileştirmeleri ve yönetici paneli sabit sol menü + sabit üst çubuk + bağımsız sağ içerik kaydırma yerleşim revizyonunu onayladı; **Aşama 6 (6.1–6.6)** bütünüyle tamamlandı ve onaylandı.
   - `R-08`, `R-09` ve `R-10` risklerinin kapanışı korundu; yapılmayan fiziksel dokunmatik mobil cihaz ve manuel ekran okuyucu (NVDA / VoiceOver) kontrolleri açık tutuldu (tam WCAG AA uyumluluğu iddia edilmez); 4 manuel geliştirme test bildiriminin veri hijyeni Aşama 7'ye açık bırakıldı.
   - Kapanış doğrulaması: **56/56 `pytest`**, `ruff check` **0 hata**, `verify_geoserver.py` **8/8 katman**; geliştirme veritabanı, fotoğraf ve yerel yedekler korundu; Aşama 7'ye geçilmeden WSL Git üzerinden yerel commit alındı.
+
+
+---
+
+### 2026-12-08 — Aşama 7: Otomatik Testler, CI/CD, Operasyon Betikleri, Güvenlik ve Web CBS İyileştirmeleri
+- **Operasyon Betikleri, Lint ve Veri Hijyeni:**
+  - `scripts/start_all.sh`, `scripts/stop_all.sh` ve `scripts/check_status.sh` (LF, `+x`, PostgreSQL + GeoServer + Flask sağlık/PID/RSS MB kontrolü) eklendi.
+  - `scripts/build_qgis_project.py` içindeki 2 adet `E501` uyarısı düzeltildi.
+  - Yerel `kampus360` geliştirme veritabanındaki 4 manuel geliştirme testi (`id 9–12`) `is_synthetic = TRUE` olarak işaretlendi (`12` sentetik / `0` gerçek kayıt); `docs/VERI_KAYNAKLARI.md` ve `scripts/verify_geoserver.py` güncellendi.
+- **Hız Sınırlandırma (`IOG-05`) ve GitHub Actions CI/CD:**
+  - Harici bağımlılık eklemeden iş parçacığı güvenli kayan pencere hız sınırlandırıcı (`backend/app/rate_limit.py`) oluşturuldu; `POST /api/auth/register`, `POST /api/auth/login` ve kullanıcı bazlı `POST /api/issues` uç noktalarında `429` + `Retry-After` uygulandı (`TestingConfig`'de varsayılan kapalı, hız sınırı testlerinde açık).
+  - `.github/workflows/ci.yml` eklendi (`postgis/postgis:16-3.4` servis konteyneri, `ruff check .`, `bash -n scripts/*.sh`, migration, `load_gis_data.sh all` ve `KAMPUS360_SKIP_LIVE_GEOSERVER=1 pytest`).
+- **Web CBS İyileştirmeleri (WMS `GetFeatureInfo`, Opaklık Kontrolü, GeoJSON/CSV Dışa Aktarma `IG-01`):**
+  - `/harita` üzerinde işaretçi dışındaki bir kampüs binasına tıklandığında `fetchWmsBuildingFeatureInfo` ile GeoServer WMS `GetFeatureInfo` (JSON) sorgusu yapılarak `#map-building-info` kartında bina adı/türü ve hızlı filtre butonu gösterilmesi sağlandı (`R-02` dürüstlük kuralı korunarak isimsiz binalar `İsimsiz OSM binası (#id)` olarak gösterilir).
+  - `campus-map.js` (`setLayerOpacity`/`getLayerOpacity`) ve `layer-panel.js` ile katman kontrol panelindeki her katman için `%10–%100` opaklık kaydırıcısı eklendi.
+  - `GET /api/admin/issues/export` (UTF-8 BOM + formül enjeksiyon korumalı CSV ve `EPSG:4326` GeoJSON) ile `/yonetim/bildirimler` (CSV + GeoJSON indirme) ve `/yonetim/analiz` (6 analiz ailesi için `buildExportFeatureCollection` GeoJSON indirme) eklendi.
+- **Doğrulama Sonuçları:**
+  - `pytest -v`: **61/61 PASSED** (`tests/test_stage7_finalization.py` dahil), `ruff check .`: **0 hata**, `bash -n scripts/*.sh`: **0 hata**, `scripts/verify_geoserver.py`: **8/8 katman + WMS `GetFeatureInfo`**, `./scripts/check_status.sh`: tüm servisler `[OK]`.
+  - Kullanıcı onayı olmadan `git commit`/`git push` yapılmadı; Aşama 7 kullanıcı onayı ve Aşama 8 (Akademik Çıktılar, Canlı Sunum Hazırlığı) başlangıcı beklenmektedir.

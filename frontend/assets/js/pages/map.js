@@ -12,6 +12,7 @@ import { createIcon, createStatusBadge, el, formatDateTr } from "../components/u
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 import { fetchCampusConfig } from "../map/campus-config.js";
 import { createCampusMap } from "../map/campus-map.js";
+import { fetchWmsBuildingFeatureInfo } from "../map/geoserver-layers.js";
 import { mountLayerPanel, mountMapLegend } from "../map/layer-panel.js";
 import { createLocationPicker } from "../map/location-picker.js";
 import { createIssueReportController } from "../map/issue-report.js";
@@ -68,6 +69,7 @@ async function initMapPage() {
   const legendEl = document.getElementById("map-legend");
   const layerPanelEl = document.getElementById("map-layer-panel");
   const detailDrawerEl = document.getElementById("issue-detail-drawer");
+  const buildingInfoEl = document.getElementById("map-building-info");
   const layersBtn = document.getElementById("btn-map-layers");
   const zoomInBtn = document.getElementById("btn-map-zoom-in");
   const zoomOutBtn = document.getElementById("btn-map-zoom-out");
@@ -119,6 +121,74 @@ async function initMapPage() {
   let hasNextPage = false;
   let listSeq = 0;
   let listAbortController = null;
+  let buildingInfoAbort = null;
+
+  const hideBuildingInfo = () => {
+    if (buildingInfoAbort) {
+      buildingInfoAbort.abort();
+      buildingInfoAbort = null;
+    }
+    if (buildingInfoEl) {
+      buildingInfoEl.hidden = true;
+      buildingInfoEl.textContent = "";
+    }
+  };
+
+  const renderBuildingInfo = (info) => {
+    if (!buildingInfoEl || !info) return;
+    const titleText = info.name || (info.id ? `İsimsiz OSM binası (#${info.id})` : "Kampüs binası");
+    const metaParts = [];
+    if (info.building_type) metaParts.push(`Tür: ${info.building_type}`);
+    if (info.osm_id) metaParts.push(`OSM #${info.osm_id}`);
+
+    const closeBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "map-building-info-close",
+        "aria-label": "Bina bilgisini kapat",
+        onClick: hideBuildingInfo,
+      },
+      [createIcon("x", "icon icon-sm")]
+    );
+
+    const children = [
+      el("div", { className: "map-building-info-head" }, [
+        el("span", { className: "map-building-info-tag", text: "GeoServer WMS GetFeatureInfo" }),
+        closeBtn,
+      ]),
+      el("strong", { className: "map-building-info-title", text: titleText }),
+    ];
+
+    if (metaParts.length > 0) {
+      children.push(el("span", { className: "map-building-info-meta", text: metaParts.join(" · ") }));
+    }
+
+    const canFilterBuilding =
+      info.id !== null &&
+      buildingSelect &&
+      Array.from(buildingSelect.options).some((opt) => opt.value === String(info.id));
+
+    if (canFilterBuilding) {
+      children.push(
+        el("button", {
+          type: "button",
+          className: "btn btn-secondary btn-sm map-building-info-btn",
+          text: "Bu binayı filtrele",
+          onClick: () => {
+            buildingSelect.value = String(info.id);
+            filterState.building_id = String(info.id);
+            filterState.offset = 0;
+            loadIssues();
+          },
+        })
+      );
+    }
+
+    buildingInfoEl.textContent = "";
+    buildingInfoEl.append(...children);
+    buildingInfoEl.hidden = false;
+  };
 
   const setError = (message) => {
     if (!errorPill || !errorTextEl) return;
@@ -150,6 +220,7 @@ async function initMapPage() {
     const id = Number(issueId);
     if (!Number.isInteger(id) || id <= 0) return;
 
+    hideBuildingInfo();
     if (issuesLayer) {
       issuesLayer.setSelectedIssue(id, { focus: focusMap });
     }
@@ -385,6 +456,7 @@ async function initMapPage() {
       return;
     }
     if (!reportController) return;
+    hideBuildingInfo();
     if (detailPanel && detailPanel.isOpen()) {
       detailPanel.close();
     }
@@ -484,6 +556,29 @@ async function initMapPage() {
         isPickingActive: () => Boolean(locationPicker && locationPicker.isPicking()),
         onSelectIssue: (issueId) => {
           openIssueDetail(issueId, { focusMap: false, scrollList: true });
+        },
+        onEmptyClick: async (evt) => {
+          if (!campusMap) return;
+          const buildingsLayer = campusMap.getLayer("buildings");
+          if (!buildingsLayer || !buildingsLayer.getVisible()) {
+            hideBuildingInfo();
+            return;
+          }
+          if (buildingInfoAbort) buildingInfoAbort.abort();
+          const controller = new AbortController();
+          buildingInfoAbort = controller;
+          const info = await fetchWmsBuildingFeatureInfo({
+            buildingsLayer,
+            coordinate: evt.coordinate,
+            resolution: campusMap.view.getResolution(),
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          if (info) {
+            renderBuildingInfo(info);
+          } else {
+            hideBuildingInfo();
+          }
         },
       });
 

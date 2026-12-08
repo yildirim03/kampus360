@@ -161,17 +161,19 @@ export function createCampusMap({
     emitStatus();
   };
 
-  const refreshWmsLayers = () => {
-    status.wmsErrors.clear();
-    layerRegistry.forEach((layer) => {
-      if (layer.get("group") === "campus" && layer.getVisible()) {
-        const src = layer.getSource();
-        if (src && typeof src.refresh === "function") {
-          src.refresh();
-        }
-      }
-    });
-    emitStatus();
+  const setLayerOpacity = (layerId, opacity) => {
+    const layer = layerRegistry.get(layerId);
+    if (!layer) return;
+    const raw = Number(opacity);
+    const clamped = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 1;
+    layer.setOpacity(clamped);
+  };
+
+  const getLayerOpacity = (layerId) => {
+    const layer = layerRegistry.get(layerId);
+    if (!layer || typeof layer.getOpacity !== "function") return 1;
+    const val = Number(layer.getOpacity());
+    return Number.isFinite(val) ? val : 1;
   };
 
   const registerOverlayLayer = (id, layer) => {
@@ -202,10 +204,23 @@ export function createCampusMap({
     zoomIn: () => zoomBy(1),
     zoomOut: () => zoomBy(-1),
     setLayerVisible,
+    setLayerOpacity,
+    getLayerOpacity,
     getLayer: (id) => layerRegistry.get(id) || null,
     getIssuesOverlayLayer: () => issuesOverlayLayer,
     registerOverlayLayer,
-    refreshWmsLayers,
+    refreshWmsLayers: () => {
+      status.wmsErrors.clear();
+      layerRegistry.forEach((layer) => {
+        if (layer.get("group") === "campus" && layer.getVisible()) {
+          const src = layer.getSource();
+          if (src && typeof src.refresh === "function") {
+            src.refresh();
+          }
+        }
+      });
+      emitStatus();
+    },
     updateSize: () => map.updateSize(),
     destroy: () => {
       if (resizeObserver) resizeObserver.disconnect();

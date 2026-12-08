@@ -108,6 +108,136 @@ function createMetricRow(label, value) {
   ]);
 }
 
+function buildExportFeatureCollection(analysisType, payload, scope) {
+  if (!payload) return null;
+
+  if (
+    analysisType === "heatmap" ||
+    analysisType === "grid" ||
+    analysisType === "buildings" ||
+    analysisType === "buffer_preset"
+  ) {
+    const features = Array.isArray(payload.features) ? payload.features : [];
+    return {
+      type: "FeatureCollection",
+      analysis: analysisType,
+      scope,
+      count: features.length,
+      features,
+    };
+  }
+
+  if (analysisType === "buffer_interactive") {
+    const features = [];
+    if (payload.buffer_geometry) {
+      features.push({
+        type: "Feature",
+        geometry: payload.buffer_geometry,
+        properties: {
+          feature_kind: "buffer_area",
+          radius_m: Number(payload.radius_m),
+          area_m2: Number(payload.area_m2 || 0),
+          in_campus: Boolean(payload.in_campus),
+          issue_count: Number(payload.count || 0),
+        },
+      });
+    }
+    if (Array.isArray(payload.issues)) {
+      payload.issues.forEach((it) => {
+        if (!it.location) return;
+        features.push({
+          type: "Feature",
+          id: Number(it.issue_id),
+          geometry: {
+            type: "Point",
+            coordinates: [Number(it.location.lon), Number(it.location.lat)],
+          },
+          properties: {
+            feature_kind: "issue_in_buffer",
+            issue_id: Number(it.issue_id),
+            title: it.title,
+            category_code: it.category_code,
+            category_name: it.category_name,
+            status: it.status,
+            distance_m: Number(it.distance_m),
+            support_count: Number(it.support_count || 0),
+            is_synthetic: Boolean(it.is_synthetic),
+          },
+        });
+      });
+    }
+    return {
+      type: "FeatureCollection",
+      analysis: "buffer_interactive",
+      scope,
+      count: features.length,
+      features,
+    };
+  }
+
+  if (analysisType === "clusters") {
+    const pairs = Array.isArray(payload) ? payload : [];
+    const features = pairs
+      .filter((p) => p && p.geometry)
+      .map((p) => ({
+        type: "Feature",
+        geometry: p.geometry,
+        properties: {
+          issue_id_1: Number(p.issue_id_1),
+          issue_id_2: Number(p.issue_id_2),
+          category_code: p.category_code,
+          category_name: p.category_name,
+          distance_m: Number(p.distance_m),
+          has_synthetic: Boolean(p.has_synthetic),
+        },
+      }));
+    return {
+      type: "FeatureCollection",
+      analysis: "clusters",
+      scope,
+      count: features.length,
+      features,
+    };
+  }
+
+  if (analysisType === "priority") {
+    const items = Array.isArray(payload) ? payload : [];
+    const features = items
+      .filter((it) => it && it.location)
+      .map((it) => ({
+        type: "Feature",
+        id: Number(it.issue_id),
+        geometry: {
+          type: "Point",
+          coordinates: [Number(it.location.lon), Number(it.location.lat)],
+        },
+        properties: {
+          issue_id: Number(it.issue_id),
+          title: it.title,
+          category_code: it.category_code,
+          category_name: it.category_name,
+          status: it.status,
+          priority_score: Number(it.priority_score),
+          priority_level: it.priority_level,
+          support_count: Number(it.support_count || 0),
+          nearby_open_count: Number(it.nearby_open_count || 0),
+          open_days: Number(it.open_days || 0),
+          score_breakdown: it.score_breakdown || null,
+          is_synthetic: Boolean(it.is_synthetic),
+        },
+      }));
+    return {
+      type: "FeatureCollection",
+      analysis: "priority",
+      scope,
+      count: features.length,
+      features,
+    };
+  }
+
+  return null;
+}
+
 function createLegendSwatch({ bg, border = "", dashed = false, circle = false }) {
   const styles = [];
   if (bg) styles.push(`background-color: ${bg}`);
@@ -136,6 +266,7 @@ async function initAdminAnalysisPage() {
   const paramsEl = document.getElementById("analysis-params");
   const feedbackEl = document.getElementById("analysis-feedback");
   const summaryEl = document.getElementById("analysis-summary");
+  const exportGeoJsonBtn = document.getElementById("analysis-export-geojson");
   const selectionSectionEl = document.getElementById("analysis-selection-section");
   const selectionEl = document.getElementById("analysis-selection");
   const clearSelectionBtn = document.getElementById("analysis-clear-selection");
@@ -187,6 +318,15 @@ async function initAdminAnalysisPage() {
   let detailPanel = null;
   let reqSeq = 0;
   let activeAbort = null;
+  let lastExportGeoJson = null;
+
+  const setExportGeoJson = (fc) => {
+    lastExportGeoJson = fc;
+    if (exportGeoJsonBtn) {
+      const hasFeatures = Boolean(fc && Array.isArray(fc.features) && fc.features.length > 0);
+      exportGeoJsonBtn.disabled = !hasFeatures;
+    }
+  };
 
   const syncUrl = () => {
     const q = new URLSearchParams();
@@ -829,6 +969,7 @@ async function initAdminAnalysisPage() {
   };
 
   const renderErrorState = (message) => {
+    setExportGeoJson(null);
     if (dataLoadingEl) dataLoadingEl.hidden = true;
     renderAlert(feedbackEl, "danger", message);
     if (summaryEl) {
@@ -859,10 +1000,12 @@ async function initAdminAnalysisPage() {
     activeAbort = controller;
 
     clearSelection();
+    setExportGeoJson(null);
     renderAlert(feedbackEl, "info", "");
     syncBuildingsReferenceVisibility();
 
     const synthParam = state.includeSynthetic ? "true" : "false";
+    const scopeLabel = state.includeSynthetic ? "real_and_synthetic" : "real_only";
 
     // Etkileşimli tamponda merkez yoksa bekleyen durumu göster
     if (state.analysis === "buffer" && state.bufferMode === "interactive" && !state.interactiveCenter) {
@@ -888,6 +1031,7 @@ async function initAdminAnalysisPage() {
         if (seq !== reqSeq) return;
 
         analysisLayers.renderHeatmap(data);
+        setExportGeoJson(buildExportFeatureCollection("heatmap", data, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
 
         if (data.truncated) {
@@ -929,6 +1073,7 @@ async function initAdminAnalysisPage() {
         if (seq !== reqSeq) return;
 
         analysisLayers.renderDensityGrid(data);
+        setExportGeoJson(buildExportFeatureCollection("grid", data, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
 
         const sum = data.summary || {};
@@ -957,6 +1102,7 @@ async function initAdminAnalysisPage() {
         if (seq !== reqSeq) return;
 
         analysisLayers.renderBuildingStats(data);
+        setExportGeoJson(buildExportFeatureCollection("buildings", data, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
 
         const sum = data.summary || {};
@@ -987,6 +1133,7 @@ async function initAdminAnalysisPage() {
         if (seq !== reqSeq) return;
 
         analysisLayers.renderPresetBuffers(data);
+        setExportGeoJson(buildExportFeatureCollection("buffer_preset", data, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
 
         summaryEl.textContent = "";
@@ -1034,6 +1181,7 @@ async function initAdminAnalysisPage() {
         if (seq !== reqSeq) return;
 
         analysisLayers.renderInteractiveBuffer(data);
+        setExportGeoJson(buildExportFeatureCollection("buffer_interactive", data, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
         if (pickTextEl && state.interactiveCenter) {
           pickTextEl.textContent = `Merkez: ${state.interactiveCenter.lat.toFixed(5)}, ${state.interactiveCenter.lon.toFixed(5)} (${Number(data.radius_m)} m) · Yeni merkez için haritaya tıklayın.`;
@@ -1091,6 +1239,7 @@ async function initAdminAnalysisPage() {
 
         const pairs = Array.isArray(data.pairs) ? data.pairs : [];
         analysisLayers.renderClusters(pairs);
+        setExportGeoJson(buildExportFeatureCollection("clusters", pairs, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
 
         const uniqueIds = new Set();
@@ -1152,6 +1301,7 @@ async function initAdminAnalysisPage() {
 
         const items = Array.isArray(data.items) ? data.items : [];
         analysisLayers.renderPriority(items);
+        setExportGeoJson(buildExportFeatureCollection("priority", items, scopeLabel));
         if (dataLoadingEl) dataLoadingEl.hidden = true;
 
         const highCnt = items.filter((it) => it.priority_level === "high").length;
@@ -1269,6 +1419,25 @@ async function initAdminAnalysisPage() {
     clearSelectionBtn.addEventListener("click", clearSelection);
   }
 
+  if (exportGeoJsonBtn) {
+    exportGeoJsonBtn.addEventListener("click", () => {
+      if (!lastExportGeoJson) return;
+      const scopeTag = state.includeSynthetic ? "gercek_ve_sentetik" : "yalnizca_gercek";
+      const filename = `kampus360_analiz_${state.analysis}_${scopeTag}.geojson`;
+      const blob = new Blob([JSON.stringify(lastExportGeoJson, null, 2)], {
+        type: "application/geo+json;charset=utf-8",
+      });
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    });
+  }
+
   detailPanel = createIssueDetailPanel({
     drawerEl,
     getSession: getCachedSession,
@@ -1361,6 +1530,7 @@ async function initAdminAnalysisPage() {
     window.__kampus360AnalysisLayers = analysisLayers;
 
     syncSyntheticUi();
+    setExportGeoJson(null);
     renderDescription();
     renderParams();
     renderLegend();

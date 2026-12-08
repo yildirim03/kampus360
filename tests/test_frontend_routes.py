@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+import os
 from collections.abc import Generator
 from pathlib import Path
 from urllib.parse import urlencode
@@ -400,6 +401,8 @@ def test_stage631_live_geoserver_layers_cql_and_geographic_alignment(
     client: FlaskClient,
 ) -> None:
     """Canlı GeoServer WMS/WFS katmanları, araç/yaya CQL ayrımı ve coğrafi örtüşme doğrulaması."""
+    if os.getenv("KAMPUS360_SKIP_LIVE_GEOSERVER") == "1":
+        pytest.skip("CI ortamında harici GeoServer süreci çalıştırılmıyor.")
     cfg_resp = client.get("/api/campus/config")
     assert cfg_resp.status_code == 200
     campus = cfg_resp.get_json()["campus"]
@@ -1102,28 +1105,29 @@ def test_stage64_admin_pages_markup_no_placeholders_and_sld_colors(
         assert expected in sld_text, f"issues_public.sld eksik: {expected}"
 
     # Canlı GeoServer vw_issues_public WMS PNG doğrulaması
-    cfg = adm.get("/api/campus/config").get_json()["campus"]
-    x1, y1 = _lonlat_to_epsg3857(cfg["bbox"][0], cfg["bbox"][1])
-    x2, y2 = _lonlat_to_epsg3857(cfg["bbox"][2], cfg["bbox"][3])
-    wms_qs = urlencode(
-        {
-            "SERVICE": "WMS",
-            "VERSION": "1.3.0",
-            "REQUEST": "GetMap",
-            "LAYERS": "kampus360:vw_issues_public",
-            "STYLES": "",
-            "FORMAT": "image/png",
-            "TRANSPARENT": "true",
-            "CRS": "EPSG:3857",
-            "BBOX": f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}",
-            "WIDTH": "256",
-            "HEIGHT": "256",
-        }
-    )
-    wms_resp = adm.get(f"/api/geoserver/wms?{wms_qs}")
-    assert wms_resp.status_code == 200
-    assert wms_resp.content_type.startswith("image/png")
-    assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+    if os.getenv("KAMPUS360_SKIP_LIVE_GEOSERVER") != "1":
+        cfg = adm.get("/api/campus/config").get_json()["campus"]
+        x1, y1 = _lonlat_to_epsg3857(cfg["bbox"][0], cfg["bbox"][1])
+        x2, y2 = _lonlat_to_epsg3857(cfg["bbox"][2], cfg["bbox"][3])
+        wms_qs = urlencode(
+            {
+                "SERVICE": "WMS",
+                "VERSION": "1.3.0",
+                "REQUEST": "GetMap",
+                "LAYERS": "kampus360:vw_issues_public",
+                "STYLES": "",
+                "FORMAT": "image/png",
+                "TRANSPARENT": "true",
+                "CRS": "EPSG:3857",
+                "BBOX": f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}",
+                "WIDTH": "256",
+                "HEIGHT": "256",
+            }
+        )
+        wms_resp = adm.get(f"/api/geoserver/wms?{wms_qs}")
+        assert wms_resp.status_code == 200
+        assert wms_resp.content_type.startswith("image/png")
+        assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
 
 
 def test_stage652_admin_analysis_markup_no_placeholders_and_buffer_sld(
@@ -1181,28 +1185,29 @@ def test_stage652_admin_analysis_markup_no_placeholders_and_buffer_sld(
     assert "#B91C1C" not in buf_sld
 
     # Canlı GeoServer vw_issue_buffers_30m WMS PNG doğrulaması
-    cfg = adm.get("/api/campus/config").get_json()["campus"]
-    x1, y1 = _lonlat_to_epsg3857(cfg["bbox"][0], cfg["bbox"][1])
-    x2, y2 = _lonlat_to_epsg3857(cfg["bbox"][2], cfg["bbox"][3])
-    wms_qs = urlencode(
-        {
-            "SERVICE": "WMS",
-            "VERSION": "1.3.0",
-            "REQUEST": "GetMap",
-            "LAYERS": "kampus360:vw_issue_buffers_30m",
-            "STYLES": "",
-            "FORMAT": "image/png",
-            "TRANSPARENT": "true",
-            "CRS": "EPSG:3857",
-            "BBOX": f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}",
-            "WIDTH": "256",
-            "HEIGHT": "256",
-        }
-    )
-    wms_resp = adm.get(f"/api/geoserver/wms?{wms_qs}")
-    assert wms_resp.status_code == 200
-    assert wms_resp.content_type.startswith("image/png")
-    assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
+    if os.getenv("KAMPUS360_SKIP_LIVE_GEOSERVER") != "1":
+        cfg = adm.get("/api/campus/config").get_json()["campus"]
+        x1, y1 = _lonlat_to_epsg3857(cfg["bbox"][0], cfg["bbox"][1])
+        x2, y2 = _lonlat_to_epsg3857(cfg["bbox"][2], cfg["bbox"][3])
+        wms_qs = urlencode(
+            {
+                "SERVICE": "WMS",
+                "VERSION": "1.3.0",
+                "REQUEST": "GetMap",
+                "LAYERS": "kampus360:vw_issue_buffers_30m",
+                "STYLES": "",
+                "FORMAT": "image/png",
+                "TRANSPARENT": "true",
+                "CRS": "EPSG:3857",
+                "BBOX": f"{x1:.2f},{y1:.2f},{x2:.2f},{y2:.2f}",
+                "WIDTH": "256",
+                "HEIGHT": "256",
+            }
+        )
+        wms_resp = adm.get(f"/api/geoserver/wms?{wms_qs}")
+        assert wms_resp.status_code == 200
+        assert wms_resp.content_type.startswith("image/png")
+        assert wms_resp.data[:8] == b"\x89PNG\r\n\x1a\n"
 
 
 def test_stage652_analysis_points_truncation_and_priority_medium_label(

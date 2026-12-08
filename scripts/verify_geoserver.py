@@ -123,15 +123,16 @@ def main() -> int:
 
     # 4. CQL_FILTER doğrulamaları (WFS + WMS)
     cql_tests = [
-        ("vw_issues_public", "status='open'", "status", "open"),
-        ("vw_issues_public", "is_synthetic=false", "is_synthetic", False),
-        ("vw_issue_priority", "priority_score > 0", None, None),
-        ("vw_building_issue_stats", "open_issue_count > 0", None, None),
-        ("vw_issue_buffers_30m", "cluster_size >= 1", None, None),
-        ("vw_issue_density_grid", "open_issue_count > 0", None, None),
+        ("vw_issues_public", "status='open'", "status", "open", 1),
+        ("vw_issues_public", "is_synthetic=true", "is_synthetic", True, 1),
+        ("vw_issues_public", "is_synthetic=false", "is_synthetic", False, 0),
+        ("vw_issue_priority", "priority_score > 0", None, None, 0),
+        ("vw_building_issue_stats", "open_issue_count > 0", None, None, 0),
+        ("vw_issue_buffers_30m", "cluster_size >= 1", None, None, 0),
+        ("vw_issue_density_grid", "open_issue_count > 0", None, None, 0),
     ]
     cql_results: dict[str, int] = {}
-    for lyr, cql, prop, expected_val in cql_tests:
+    for lyr, cql, prop, expected_val, min_expected in cql_tests:
         params = urllib.parse.urlencode(
             {
                 "service": "WFS",
@@ -144,8 +145,12 @@ def main() -> int:
         )
         code, _, data = _get(f"{base_url}/{ws}/wfs?{params}")
         assert code == 200
-        feats = json.loads(data.decode("utf-8")).get("features", [])
-        assert len(feats) > 0, f"CQL filtresi beklenmedik biçimde 0 kayıt döndürdü: {lyr} [{cql}]"
+        gj = json.loads(data.decode("utf-8"))
+        assert gj.get("type") == "FeatureCollection"
+        feats = gj.get("features", [])
+        assert (
+            len(feats) >= min_expected
+        ), f"CQL filtresi beklenmedik biçimde yetersiz kayıt döndürdü: {lyr} [{cql}]"
         if prop is not None:
             for f in feats:
                 assert f["properties"].get(prop) == expected_val
@@ -170,6 +175,33 @@ def main() -> int:
     assert code == 200 and cql_png.startswith(b"\x89PNG\r\n\x1a\n")
     results["checks"]["cql_filter_counts"] = cql_results
     results["checks"]["wms_cql_png_bytes"] = len(cql_png)
+
+    # WMS GetFeatureInfo (campus_buildings JSON) kontrolü
+    gfi_params = urllib.parse.urlencode(
+        {
+            "service": "WMS",
+            "version": "1.3.0",
+            "request": "GetFeatureInfo",
+            "layers": f"{ws}:campus_buildings",
+            "query_layers": f"{ws}:campus_buildings",
+            "info_format": "application/json",
+            "feature_count": "1",
+            "crs": "EPSG:4326",
+            "bbox": "40.734,30.320,40.750,30.343",
+            "width": "512",
+            "height": "512",
+            "i": "256",
+            "j": "256",
+        }
+    )
+    code, ctype, gfi_body = _get(f"{base_url}/{ws}/wms?{gfi_params}")
+    assert code == 200 and "json" in ctype
+    gfi_json = json.loads(gfi_body.decode("utf-8"))
+    assert gfi_json.get("type") == "FeatureCollection"
+    results["checks"]["wms_get_feature_info"] = {
+        "status": code,
+        "features": len(gfi_json.get("features", [])),
+    }
 
     # 5. WFS-T yazma engeli testi (Transaction reddedilmeli!)
     wfst_body = (

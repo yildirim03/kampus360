@@ -7,6 +7,7 @@ test sonunda oluşturduğu kayıtları temizler.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
@@ -771,42 +772,43 @@ def test_zero_records_scenario_and_function_least_privilege_and_geoserver_live(a
         assert bs0["summary"]["total_issues"] == 0
 
         # 3) Canlı GeoServer 4 analiz katmanı WMS GetMap + WFS GetFeature kontrolü
-        for layer in (
-            "vw_building_issue_stats",
-            "vw_issue_density_grid",
-            "vw_issue_priority",
-            "vw_issue_buffers_30m",
-        ):
-            wfs_qs = urlencode(
-                {
-                    "service": "WFS",
-                    "version": "1.0.0",
-                    "request": "GetFeature",
-                    "typeName": f"kampus360:{layer}",
-                    "outputFormat": "application/json",
-                }
-            )
-            wfs_r = adm.get(f"/api/geoserver/wfs?{wfs_qs}")
-            assert wfs_r.status_code == 200, f"WFS başarısız: {layer}"
-            assert wfs_r.get_json()["type"] == "FeatureCollection"
+        if os.getenv("KAMPUS360_SKIP_LIVE_GEOSERVER") != "1":
+            for layer in (
+                "vw_building_issue_stats",
+                "vw_issue_density_grid",
+                "vw_issue_priority",
+                "vw_issue_buffers_30m",
+            ):
+                wfs_qs = urlencode(
+                    {
+                        "service": "WFS",
+                        "version": "1.0.0",
+                        "request": "GetFeature",
+                        "typeName": f"kampus360:{layer}",
+                        "outputFormat": "application/json",
+                    }
+                )
+                wfs_r = adm.get(f"/api/geoserver/wfs?{wfs_qs}")
+                assert wfs_r.status_code == 200, f"WFS başarısız: {layer}"
+                assert wfs_r.get_json()["type"] == "FeatureCollection"
 
-            wms_qs = urlencode(
-                {
-                    "SERVICE": "WMS",
-                    "VERSION": "1.1.1",
-                    "REQUEST": "GetMap",
-                    "LAYERS": f"kampus360:{layer}",
-                    "BBOX": "30.320,40.734,30.343,40.750",
-                    "WIDTH": "256",
-                    "HEIGHT": "256",
-                    "SRS": "EPSG:4326",
-                    "FORMAT": "image/png",
-                    "TRANSPARENT": "true",
-                }
-            )
-            wms_r = adm.get(f"/api/geoserver/wms?{wms_qs}")
-            assert wms_r.status_code == 200, f"WMS başarısız: {layer}"
-            assert wms_r.data[:8] == b"\x89PNG\r\n\x1a\n"
+                wms_qs = urlencode(
+                    {
+                        "SERVICE": "WMS",
+                        "VERSION": "1.1.1",
+                        "REQUEST": "GetMap",
+                        "LAYERS": f"kampus360:{layer}",
+                        "BBOX": "30.320,40.734,30.343,40.750",
+                        "WIDTH": "256",
+                        "HEIGHT": "256",
+                        "SRS": "EPSG:4326",
+                        "FORMAT": "image/png",
+                        "TRANSPARENT": "true",
+                    }
+                )
+                wms_r = adm.get(f"/api/geoserver/wms?{wms_qs}")
+                assert wms_r.status_code == 200, f"WMS başarısız: {layer}"
+                assert wms_r.data[:8] == b"\x89PNG\r\n\x1a\n"
     finally:
         with app.app_context():
             conn = get_db()

@@ -10,6 +10,7 @@ from flask import Blueprint, current_app, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.db import get_db
+from app.rate_limit import rate_limit
 from app.security import (
     csrf_required,
     ensure_csrf_token,
@@ -51,6 +52,7 @@ def _validate_password(password: str) -> str | None:
 
 
 @auth_bp.post("/register")
+@rate_limit("auth_register", "RATE_LIMIT_AUTH_MAX", "RATE_LIMIT_AUTH_WINDOW")
 def register():
     """Yeni kullanıcı hesabı oluşturur (her zaman `student` rolü; kurumsal doğrulama yoktur)."""
     data = request.get_json(silent=True) or {}
@@ -113,6 +115,7 @@ def register():
 
 
 @auth_bp.post("/login")
+@rate_limit("auth_login", "RATE_LIMIT_AUTH_MAX", "RATE_LIMIT_AUTH_WINDOW")
 def login():
     """E-posta ve parola ile güvenli oturum başlatır."""
     data = request.get_json(silent=True) or {}

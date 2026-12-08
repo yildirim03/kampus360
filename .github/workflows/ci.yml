@@ -1,0 +1,133 @@
+name: Kampüs360 CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_admin_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Python 3.12 kurulumu
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sistem bağımlılıkları (psql ve GDAL/OGR)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client gdal-bin
+
+      - name: Python bağımlılıklarını kur
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+
+      - name: Ruff lint ve Bash sözdizimi kontrolü
+        run: |
+          ruff check .
+          bash -n scripts/*.sh
+
+      - name: PostgreSQL rollerini, veritabanlarını ve .env dosyasını hazırla
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_postgres_admin_password
+        run: |
+          APP_PW="$(openssl rand -hex 20)"
+          TEST_PW="$(openssl rand -hex 20)"
+          GS_PW="$(openssl rand -hex 20)"
+          SECRET_VAL="$(openssl rand -hex 32)"
+
+          (
+            umask 077
+            cat > .env <<EOF
+          FLASK_ENV=testing
+          APP_HOST=127.0.0.1
+          APP_PORT=5000
+          SECRET_KEY=${SECRET_VAL}
+          DEFAULT_CAMPUS_CODE=sau_esentepe
+          DB_HOST=127.0.0.1
+          DB_PORT=5432
+          DB_NAME=kampus360
+          DB_USER=kampus360_app
+          DB_PASSWORD=${APP_PW}
+          TEST_DB_HOST=127.0.0.1
+          TEST_DB_PORT=5432
+          TEST_DB_NAME=kampus360_test
+          TEST_DB_USER=kampus360_test_app
+          TEST_DB_PASSWORD=${TEST_PW}
+          GEOSERVER_BASE_URL=http://127.0.0.1:8080/geoserver
+          GEOSERVER_WORKSPACE=kampus360
+          GEOSERVER_DB_USER=kampus360_geoserver
+          GEOSERVER_DB_PASSWORD=${GS_PW}
+          UPLOAD_DIR=uploads/issues
+          MAX_UPLOAD_MB=5
+          EOF
+          )
+          chmod 600 .env
+
+          psql -v ON_ERROR_STOP=1 <<SQL
+          CREATE ROLE kampus360_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${APP_PW}';
+          CREATE ROLE kampus360_test_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${TEST_PW}';
+          CREATE ROLE kampus360_geoserver LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${GS_PW}';
+          CREATE DATABASE kampus360 ENCODING 'UTF8';
+          CREATE DATABASE kampus360_test ENCODING 'UTF8';
+          SQL
+
+          psql -v ON_ERROR_STOP=1 -d kampus360 <<'SQL'
+          CREATE EXTENSION IF NOT EXISTS postgis;
+          REVOKE ALL ON DATABASE kampus360 FROM PUBLIC;
+          REVOKE ALL ON DATABASE kampus360 FROM kampus360_test_app;
+          GRANT CONNECT ON DATABASE kampus360 TO kampus360_app;
+          GRANT CONNECT ON DATABASE kampus360 TO kampus360_geoserver;
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          REVOKE ALL ON SCHEMA public FROM kampus360_test_app;
+          GRANT USAGE, CREATE ON SCHEMA public TO kampus360_app;
+          GRANT USAGE ON SCHEMA public TO kampus360_geoserver;
+          SQL
+
+          psql -v ON_ERROR_STOP=1 -d kampus360_test <<'SQL'
+          CREATE EXTENSION IF NOT EXISTS postgis;
+          REVOKE ALL ON DATABASE kampus360_test FROM PUBLIC;
+          REVOKE ALL ON DATABASE kampus360_test FROM kampus360_app;
+          REVOKE ALL ON DATABASE kampus360_test FROM kampus360_geoserver;
+          GRANT CONNECT ON DATABASE kampus360_test TO kampus360_test_app;
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          REVOKE ALL ON SCHEMA public FROM kampus360_app;
+          REVOKE ALL ON SCHEMA public FROM kampus360_geoserver;
+          GRANT USAGE, CREATE ON SCHEMA public TO kampus360_test_app;
+          SQL
+
+      - name: Migration ve SAÜ Esentepe GIS verilerini yükle
+        run: |
+          bash scripts/apply_migrations.sh all
+          bash scripts/load_gis_data.sh all
+
+      - name: Otomatik test paketini çalıştır (pytest)
+        env:
+          KAMPUS360_SKIP_LIVE_GEOSERVER: "1"
+        run: |
+          pytest -v

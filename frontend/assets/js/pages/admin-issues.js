@@ -89,6 +89,8 @@ async function initAdminIssuesPage() {
   const prevBtn = document.getElementById("admin-prev-btn");
   const nextBtn = document.getElementById("admin-next-btn");
   const pageLabelEl = document.getElementById("admin-page-label");
+  const exportCsvBtn = document.getElementById("adm-export-csv");
+  const exportGeoJsonBtn = document.getElementById("adm-export-geojson");
 
   const stateEl = document.getElementById("admin-issues-state");
   const tableWrapEl = document.getElementById("admin-issues-table-wrap");
@@ -410,7 +412,66 @@ async function initAdminIssuesPage() {
     if (filterState.date_from) params.set("date_from", filterState.date_from);
     if (filterState.date_to) params.set("date_to", filterState.date_to);
 
+    const triggerExport = async (format) => {
+    const q = new URLSearchParams({
+      format,
+      sort: filterState.sort,
+      include_synthetic: filterState.include_synthetic ? "true" : "false",
+    });
+    if (filterState.status) q.set("status", filterState.status);
+    if (filterState.category_code) q.set("category_code", filterState.category_code);
+    if (filterState.building_id) q.set("building_id", filterState.building_id);
+    if (filterState.date_from) q.set("date_from", filterState.date_from);
+    if (filterState.date_to) q.set("date_to", filterState.date_to);
+
+    if (exportCsvBtn) exportCsvBtn.disabled = true;
+    if (exportGeoJsonBtn) exportGeoJsonBtn.disabled = true;
+    renderAlert(alertEl, "info", "");
+
     try {
+      const resp = await fetch(`/api/admin/issues/export?${q.toString()}`, {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      if (!resp.ok) {
+        let errMsg = "Dışa aktarma işlemi başarısız oldu.";
+        try {
+          const errJson = await resp.json();
+          if (errJson && errJson.error) errMsg = errJson.error;
+        } catch {
+          // JSON değilse varsayılan hata ile devam et
+        }
+        throw new Error(errMsg);
+      }
+
+      const blob = await resp.blob();
+      const scopeTag = filterState.include_synthetic ? "gercek_ve_sentetik" : "yalnizca_gercek";
+      const ext = format === "geojson" ? "geojson" : "csv";
+      const filename = `kampus360_bildirimler_${scopeTag}.${ext}`;
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (err) {
+      renderAlert(alertEl, "danger", (err && err.message) || "Dışa aktarma başarısız oldu.");
+    } finally {
+      if (exportCsvBtn) exportCsvBtn.disabled = false;
+      if (exportGeoJsonBtn) exportGeoJsonBtn.disabled = false;
+    }
+  };
+
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener("click", () => triggerExport("csv"));
+  }
+  if (exportGeoJsonBtn) {
+    exportGeoJsonBtn.addEventListener("click", () => triggerExport("geojson"));
+  }
+
+  try {
       const data = await apiRequest(`/api/admin/issues?${params.toString()}`, {
         signal: controller.signal,
       });
@@ -533,6 +594,65 @@ async function initAdminIssuesPage() {
       filterState.offset += PAGE_SIZE;
       loadIssues();
     });
+  }
+
+  const triggerExport = async (format) => {
+    const q = new URLSearchParams({
+      format,
+      sort: filterState.sort,
+      include_synthetic: filterState.include_synthetic ? "true" : "false",
+    });
+    if (filterState.status) q.set("status", filterState.status);
+    if (filterState.category_code) q.set("category_code", filterState.category_code);
+    if (filterState.building_id) q.set("building_id", filterState.building_id);
+    if (filterState.date_from) q.set("date_from", filterState.date_from);
+    if (filterState.date_to) q.set("date_to", filterState.date_to);
+
+    if (exportCsvBtn) exportCsvBtn.disabled = true;
+    if (exportGeoJsonBtn) exportGeoJsonBtn.disabled = true;
+    renderAlert(alertEl, "info", "");
+
+    try {
+      const resp = await fetch(`/api/admin/issues/export?${q.toString()}`, {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      if (!resp.ok) {
+        let errMsg = "Dışa aktarma işlemi başarısız oldu.";
+        try {
+          const errJson = await resp.json();
+          if (errJson && errJson.error) errMsg = errJson.error;
+        } catch {
+          // JSON değilse varsayılan hata ile devam et
+        }
+        throw new Error(errMsg);
+      }
+
+      const blob = await resp.blob();
+      const scopeTag = filterState.include_synthetic ? "gercek_ve_sentetik" : "yalnizca_gercek";
+      const ext = format === "geojson" ? "geojson" : "csv";
+      const filename = `kampus360_bildirimler_${scopeTag}.${ext}`;
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (err) {
+      renderAlert(alertEl, "danger", (err && err.message) || "Dışa aktarma başarısız oldu.");
+    } finally {
+      if (exportCsvBtn) exportCsvBtn.disabled = false;
+      if (exportGeoJsonBtn) exportGeoJsonBtn.disabled = false;
+    }
+  };
+
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener("click", () => triggerExport("csv"));
+  }
+  if (exportGeoJsonBtn) {
+    exportGeoJsonBtn.addEventListener("click", () => triggerExport("geojson"));
   }
 
   try {

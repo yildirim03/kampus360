@@ -264,3 +264,62 @@ export async function fetchGeoServerWfsGeoJson(layerName, { cqlFilter = null, si
 
   return data;
 }
+
+function parseGeoServerFeatureId(rawId) {
+  if (Number.isInteger(Number(rawId)) && Number(rawId) > 0) {
+    return Number(rawId);
+  }
+  if (typeof rawId === "string" && rawId.includes(".")) {
+    const tail = rawId.split(".").pop();
+    const parsed = Number(tail);
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+/**
+ * Görünür Kampüs Binaları WMS katmanından GetFeatureInfo (JSON) ile tıklanan binayı sorgular.
+ */
+export async function fetchWmsBuildingFeatureInfo({
+  buildingsLayer,
+  coordinate,
+  resolution,
+  signal,
+} = {}) {
+  if (!buildingsLayer || !buildingsLayer.getVisible() || !coordinate || !Number.isFinite(resolution)) {
+    return null;
+  }
+  const source = buildingsLayer.getSource();
+  if (!source || typeof source.getFeatureInfoUrl !== "function") {
+    return null;
+  }
+
+  const url = source.getFeatureInfoUrl(coordinate, resolution, "EPSG:3857", {
+    INFO_FORMAT: "application/json",
+    FEATURE_COUNT: 1,
+  });
+  if (!url) return null;
+
+  try {
+    const resp = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      signal,
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const feat =
+      data && Array.isArray(data.features) && data.features.length > 0 ? data.features[0] : null;
+    if (!feat) return null;
+    const props = feat.properties && typeof feat.properties === "object" ? feat.properties : {};
+    return {
+      id: parseGeoServerFeatureId(props.id ?? feat.id),
+      name: typeof props.name === "string" ? props.name.trim() : "",
+      building_type: typeof props.building_type === "string" ? props.building_type.trim() : "",
+      osm_id: props.osm_id != null ? String(props.osm_id) : "",
+    };
+  } catch {
+    return null;
+  }
+}

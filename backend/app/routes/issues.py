@@ -7,6 +7,7 @@ from typing import Any
 from flask import Blueprint, current_app, jsonify, request, send_file
 
 from app.db import get_db
+from app.rate_limit import rate_limit
 from app.security import csrf_required, load_current_user, login_required
 from app.uploads import (
     PhotoValidationError,
@@ -379,6 +380,7 @@ def check_nearby_issues():
 @issues_bp.post("")
 @login_required
 @csrf_required
+@rate_limit("issue_create", "RATE_LIMIT_ISSUE_MAX", "RATE_LIMIT_ISSUE_WINDOW", per_user=True)
 def create_issue():
     """Konum ve isteğe bağlı güvenli fotoğraf içeren yeni sorun bildirimi oluşturur."""
     user = load_current_user()

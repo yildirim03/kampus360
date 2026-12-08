@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import urllib.error
 from collections.abc import Generator
 
@@ -305,26 +306,29 @@ def test_geoserver_proxy_whitelist_cql_readonly_and_live(app: Flask, monkeypatch
     )
 
     # 4. Canlı yerel GeoServer üzerinden WMS PNG ve WFS GeoJSON doğrulaması
-    wms_res = client.get(
-        "/api/geoserver/wms?version=1.1.1&request=GetMap&layers=vw_campus_boundary,vw_issues_public"
-        "&bbox=30.320,40.734,30.343,40.750&width=256&height=256&srs=EPSG:4326&format=image/png"
-    )
-    assert wms_res.status_code == 200
-    assert "image/png" in wms_res.content_type
-    assert wms_res.data.startswith(b"\x89PNG\r\n\x1a\n")
+    if os.getenv("KAMPUS360_SKIP_LIVE_GEOSERVER") != "1":
+        wms_res = client.get(
+            "/api/geoserver/wms?version=1.1.1&request=GetMap"
+            "&layers=vw_campus_boundary,vw_issues_public"
+            "&bbox=30.320,40.734,30.343,40.750&width=256&height=256"
+            "&srs=EPSG:4326&format=image/png"
+        )
+        assert wms_res.status_code == 200
+        assert "image/png" in wms_res.content_type
+        assert wms_res.data.startswith(b"\x89PNG\r\n\x1a\n")
 
-    wfs_res = client.get(
-        "/api/geoserver/wfs?version=1.0.0&request=GetFeature&typeName=vw_issues_public"
-        "&outputFormat=application/json&CQL_FILTER=status='open'"
-    )
-    assert wfs_res.status_code == 200
-    gj = wfs_res.get_json()
-    assert gj["type"] == "FeatureCollection"
-    assert len(gj["features"]) >= 1
-    for feat in gj["features"]:
-        assert feat["properties"]["status"] == "open"
-        assert "email" not in feat["properties"]
-        assert "photo_path" not in feat["properties"]
+        wfs_res = client.get(
+            "/api/geoserver/wfs?version=1.0.0&request=GetFeature&typeName=vw_issues_public"
+            "&outputFormat=application/json&CQL_FILTER=status='open'"
+        )
+        assert wfs_res.status_code == 200
+        gj = wfs_res.get_json()
+        assert gj["type"] == "FeatureCollection"
+        assert len(gj["features"]) >= 1
+        for feat in gj["features"]:
+            assert feat["properties"]["status"] == "open"
+            assert "email" not in feat["properties"]
+            assert "photo_path" not in feat["properties"]
 
     # 5. GeoServer erişilemezse zarif 502 JSON dönmeli
     def _fail_urlopen(*_args, **_kwargs):

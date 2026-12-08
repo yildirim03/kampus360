@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
-**Son Güncelleme:** 2026-12-04  
-**Aktif Aşama:** Aşama 6.6 — Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri (**Tamamlandı ve Onaylandı**)  
-**Sonraki Aşama:** Aşama 7 — Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama (**Onay Bekliyor, Başlanmadı**)
+**Son Güncelleme:** 2026-12-08  
+**Aktif Aşama:** Aşama 7 — Otomatik Testler, CI/CD, Başlatma Betikleri, Güvenlik Sertleştirmesi ve CBS İyileştirmeleri (**Tamamlandı — Kullanıcı Onayı Bekliyor**)  
+**Sonraki Aşama:** Aşama 8 — Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim (**Planlandı**)
 
 ---
 
@@ -26,12 +26,28 @@
 | **6.5.2** | İnteraktif Mekânsal Analiz Merkezi ve R-10 Tampon Bölge Sembolojisi | Tamamlandı (`741900b`) |
 | **6.5.3** | Bakım Öncelikleri ve Karar Destek Sistemi | Tamamlandı (`7d914b6`) |
 | **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Tamamlandı (Onaylandı) |
-| **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Planlandı |
+| **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Tamamlandı (Onay Bekliyor) |
 | **8** | Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim | Planlandı |
 
 ---
 
-## 2. Tamamlanan İşler (Aşama 6.6)
+## 2. Tamamlanan İşler (Aşama 7 ve CBS İyileştirmeleri)
+
+- [x] **Operasyon Betikleri, Lint ve Veri Hijyeni (Tamamlandı):**
+  - `scripts/start_all.sh`, `scripts/stop_all.sh` ve `scripts/check_status.sh` oluşturuldu (LF satır sonu, `+x`, PostgreSQL + GeoServer + Flask sağlık/PID/RSS MB denetimi).
+  - [build_qgis_project.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/scripts/build_qgis_project.py) içindeki 2 adet `E501` satır uzunluğu uyarısı giderilerek tüm depo genelinde `ruff check .` **0 hata** seviyesine getirildi.
+  - Yerel geliştirme veritabanındaki (`kampus360`) 4 manuel geliştirme test kaydı (`id 9–12`) `is_synthetic = TRUE` olarak işaretlendi (**12 sentetik / 0 gerçek kayıt**); [VERI_KAYNAKLARI.md](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/docs/VERI_KAYNAKLARI.md) ve [verify_geoserver.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/scripts/verify_geoserver.py) güncellendi.
+- [x] **Hız Sınırlandırma (`IOG-05`) ve GitHub Actions CI/CD:**
+  - Harici bağımlılık eklemeden iş parçacığı güvenli [rate_limit.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/backend/app/rate_limit.py) modülü geliştirildi (`POST /api/auth/register`, `POST /api/auth/login` ve kullanıcı bazlı `POST /api/issues` uç noktalarında `429` + `Retry-After`).
+  - [ci.yml](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/.github/workflows/ci.yml) ile `postgis/postgis:16-3.4` üzerinde `ruff check .`, `bash -n scripts/*.sh`, migration, GIS aktarımı ve `pytest` iş akışı kuruldu.
+- [x] **Web CBS İyileştirmeleri (`GetFeatureInfo`, Opaklık, Dışa Aktarma `IG-01`):**
+  - `/harita` üzerinde işaretçi dışı bir binaya tıklandığında `fetchWmsBuildingFeatureInfo` ([geoserver-layers.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/geoserver-layers.js)) aracılığıyla GeoServer WMS `GetFeatureInfo` sorgusu yapılarak `#map-building-info` kartında bina adı/türü ve hızlı bina filtresi sunulması eklendi.
+  - [campus-map.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/campus-map.js) ve [layer-panel.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/layer-panel.js) katman paneline her katman için bağımsız opaklık kaydırıcısı (`%10–%100`) eklendi.
+  - Yönetici Bildirim Yönetimi (`GET /api/admin/issues/export`, UTF-8 BOM + formül korumalı CSV ve `EPSG:4326` GeoJSON) ve Mekânsal Analiz Merkezi (6 analiz ailesi için istemci taraflı GeoJSON indirme) dışa aktarma özellikleri eklendi.
+- [x] **Otomatik Testler ve Doğrulama:**
+  - Yeni [test_stage7_finalization.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/tests/test_stage7_finalization.py) ile toplam **`61/61 pytest PASSED`**, `ruff check .` **0 hata**, `bash -n scripts/*.sh` **0 hata**, `scripts/verify_geoserver.py` **8/8 katman + WMS `GetFeatureInfo`** doğrulandı.
+
+### Aşama 6.6 Özeti (Önceki Tamamlanan ve Onaylanan Aşama)
 
 - [x] **Örtüşen Bildirim İşaretçilerinin Seçilebilirliği (Kapatıldı — `overlap-picker.js`):**
   - Yeni [overlap-picker.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/overlap-picker.js) bileşeni geliştirilerek [issues-layer.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/issues-layer.js) (`/harita`, `/yonetim`) ve [analysis-layers.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/map/analysis-layers.js) (`/yonetim/analiz`) katmanlarına entegre edildi (yeni harita bağımlılığı yok; gerçek koordinatlar ve PostGIS analizleri değiştirilmedi).
@@ -61,8 +77,8 @@
 
 - [ ] **Gerçek Fiziksel Dokunmatik Cihaz Testi (Açık — Kullanıcı Manuel Doğrulaması):** Headless Chrome mobil emülasyonu gerçek fiziksel cihaz testi yerine geçmez; mobil klavye açılışı, dokunmatik kaydırma ve harita yakınlaştırma/örtüşme seçimi fiziksel cihazda doğrulanacaktır.
 - [ ] **Gerçek Ekran Okuyucu Testi (Açık — NVDA / VoiceOver):** Otomatik AXTree, kontrast ve klavye testleri yapılmıştır; tam WCAG AA uyumluluğu iddia edilmez, gerçek ekran okuyucu sesli okuma akışı manuel olarak doğrulanacaktır.
-- [ ] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Aşama 7'ye Açık):** Yerel geliştirme veritabanındaki 4 manuel geliştirme bildirimi teknik olarak `is_synthetic = false` durumundadır ancak **gerçek kampüs saha verisi olarak değerlendirilmemektedir** (`uploads/issues/` içindeki 1 fotoğraf Git dışındadır). Temizleme veya `is_synthetic = true` ayrıştırması Aşama 7 kapsamında ele alınacaktır.
-- [ ] **Aşama 7 Başlangıç Onayı:** Aşama 6 (6.1–6.6) bütünüyle tamamlanıp onaylandı; Aşama 7 (Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama) için kullanıcı başlangıç onayı beklenmektedir.
+- [x] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Aşama 7'de Kapatıldı):** Yerel geliştirme veritabanındaki 4 manuel test kaydı (`id 9–12`) `is_synthetic = TRUE` olarak güncellendi (`12` sentetik / `0` gerçek kayıt).
+- [ ] **Aşama 7 Kullanıcı Onayı ve Aşama 8 Başlangıcı:** Aşama 7 tamamlanıp test edildi; Git commit ve Aşama 8 (Akademik Çıktılar, `README.md` hızlı kurulum, Canlı Sunum Demo Rehberi ve QGIS harita çıktıları) için kullanıcı onayı beklenmektedir.
 
 ---
 
