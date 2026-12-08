@@ -112,6 +112,7 @@ function createUserMenu(user) {
         { href: ROUTES.adminAnalysis, label: "Mekânsal Analiz", icon: "layers" },
         { href: ROUTES.adminPriority, label: "Bakım Öncelikleri", icon: "chart-column" },
         { href: ROUTES.map, label: "Kampüs Haritası", icon: "map" },
+        { href: ROUTES.myIssues, label: "Bildirimlerim", icon: "clipboard-list" },
       ]
     : [
         { href: ROUTES.map, label: "Kampüs Haritası", icon: "map" },
@@ -229,27 +230,25 @@ export function mountStudentTopbar(mountEl, session) {
 
   const actions = el("div", { className: "topbar-actions" });
   if (isAuth) {
-    if (!isAdmin) {
-      const reportBtn = el(
-        "button",
-        {
-          type: "button",
-          id: "nav-report-btn",
-          className: "btn btn-primary btn-sm",
-          onClick: () => {
-            header.classList.remove("is-menu-open");
-            menuBtn.setAttribute("aria-expanded", "false");
-            if (isCurrentPath(ROUTES.map)) {
-              window.dispatchEvent(new CustomEvent("kampus360:open-report"));
-            } else {
-              window.location.assign(`${ROUTES.map}?bildir=1`);
-            }
-          },
+    const reportBtn = el(
+      "button",
+      {
+        type: "button",
+        id: "nav-report-btn",
+        className: "btn btn-primary btn-sm",
+        onClick: () => {
+          header.classList.remove("is-menu-open");
+          menuBtn.setAttribute("aria-expanded", "false");
+          if (isCurrentPath(ROUTES.map)) {
+            window.dispatchEvent(new CustomEvent("kampus360:open-report"));
+          } else {
+            window.location.assign(`${ROUTES.map}?bildir=1`);
+          }
         },
-        [createIcon("plus", "icon icon-sm"), el("span", { text: "Sorun Bildir" })]
-      );
-      actions.appendChild(reportBtn);
-    }
+      },
+      [createIcon("plus", "icon icon-sm"), el("span", { text: "Sorun Bildir" })]
+    );
+    actions.appendChild(reportBtn);
 
     actions.appendChild(createUserMenu(session.user));
 
@@ -348,6 +347,10 @@ export function mountAdminSidebar(sidebarEl, backdropEl, toggleBtn, session) {
   );
 
   const footerNav = el("div", { className: "admin-sidebar-footer" }, [
+    el("a", { className: "admin-nav-link", href: `${ROUTES.map}?bildir=1` }, [
+      createIcon("plus", "icon icon-sm"),
+      el("span", { text: "Sorun Bildir" }),
+    ]),
     el("a", { className: "admin-nav-link", href: ROUTES.map }, [
       createIcon("map", "icon icon-sm"),
       el("span", { text: "Kampüs Haritası" }),

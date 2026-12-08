@@ -121,7 +121,7 @@ Kayıt her zaman `student` rolüyle gerçekleşir; yönetici rolü seçimi sunul
 
 ### 3.2 Yönetici navigasyonu
 
-Lacivert sol menü: Genel Bakış, Bildirim Yönetimi, Mekânsal Analiz, Bakım Öncelikleri, Kampüs Haritası bağlantısı, Çıkış. Üst çubukta ekran başlığı/breadcrumb, kullanıcı hesabı ve gerektiğinde veri kapsamı bilgisi bulunur. Sol menü masaüstünde yaklaşık 220–240 px; küçük ekranlarda açılır menü olur.
+Lacivert sol menü: Genel Bakış, Bildirim Yönetimi, Mekânsal Analiz, Bakım Öncelikleri, Sorun Bildir kısayolu (`/harita?bildir=1`), Kampüs Haritası bağlantısı, Çıkış. Üst çubukta ve `/harita` ekranında yönetici kullanıcılar da `+ Sorun Bildir` eylemiyle saha bildirimi oluşturabilir ve kullanıcı menüsünden `Bildirimlerim` ekranına erişebilir. Üst çubukta ekran başlığı/breadcrumb, kullanıcı hesabı ve gerektiğinde veri kapsamı bilgisi bulunur. Sol menü masaüstünde yaklaşık 220–240 px; küçük ekranlarda açılır menü olur.
 
 Tüm ekranlarda okunabilir şekilde **“Akademik pilot proje · Resmî üniversite hizmeti değildir.”** bilgisi gösterilir. Üniversitenin resmî marka varlıkları, resmî entegrasyon veya yetki izlenimi oluşturacak biçimde kullanılmaz.
 

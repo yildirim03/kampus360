@@ -341,3 +341,48 @@ def test_owner_edit_delete_frontend_markers() -> None:
         src = (js_root / rel).read_text(encoding="utf-8")
         assert "onIssueUpdated" in src
         assert "onIssueDeleted" in src
+
+
+def test_admin_can_create_issue_and_nav_exposes_report_action(
+    owner_env: dict[str, object],
+) -> None:
+    """Yönetici hem API üzerinden bildirim açıp silebilmeli hem üst/yan menüde görmelidir."""
+    flask_app = owner_env["app"]
+    assert isinstance(flask_app, Flask)
+    lon = owner_env["lon"]
+    lat = owner_env["lat"]
+
+    c_admin, csrf_admin = _login(flask_app, "owner_adm@example.invalid", "AdminPass123!")
+    res_create = c_admin.post(
+        "/api/issues",
+        json={
+            "title": "Yönetici saha denetimi bildirimi",
+            "description": "Yönetici tarafından saha kontrolünde oluşturulan kayıt.",
+            "category_code": "lighting",
+            "lon": lon,
+            "lat": lat,
+        },
+        headers={"X-CSRF-Token": csrf_admin},
+    )
+    assert res_create.status_code == 201
+    issue = res_create.get_json()["issue"]
+    assert issue["is_owner"] is True
+
+    res_del = c_admin.delete(
+        f"/api/issues/{issue['id']}",
+        headers={"X-CSRF-Token": csrf_admin},
+    )
+    assert res_del.status_code == 200
+
+    nav_js = (
+        Path(PROJECT_ROOT) / "frontend" / "assets" / "js" / "components" / "nav.js"
+    ).read_text(encoding="utf-8")
+    topbar_block = nav_js.split("export function mountStudentTopbar")[1].split(
+        "export function mountAdminSidebar"
+    )[0]
+    assert 'id: "nav-report-btn"' in topbar_block
+    assert "if (!isAdmin) {\n      const reportBtn" not in topbar_block
+
+    sidebar_block = nav_js.split("export function mountAdminSidebar")[1]
+    assert "?bildir=1" in sidebar_block
+    assert '"Sorun Bildir"' in sidebar_block
