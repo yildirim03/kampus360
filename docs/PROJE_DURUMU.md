@@ -1,8 +1,8 @@
 # Kampüs360 — Proje Durumu
 
 **Son Güncelleme:** 2026-12-08  
-**Aktif Aşama:** Aşama 7 — Otomatik Testler, CI/CD, Başlatma Betikleri, Güvenlik Sertleştirmesi ve CBS İyileştirmeleri (**Tamamlandı — Kullanıcı Onayı Bekliyor**)  
-**Sonraki Aşama:** Aşama 8 — Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim (**Planlandı**)
+**Aktif Aşama:** Aşama 8 — Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim (**Tamamlandı**)  
+**Sonraki Aşama:** Tüm aşamalar tamamlandı (Canlı sunum ve ders teslimine hazır)
 
 ---
 
@@ -27,7 +27,7 @@
 | **6.5.3** | Bakım Öncelikleri ve Karar Destek Sistemi | Tamamlandı (`7d914b6`) |
 | **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Tamamlandı (Onaylandı) |
 | **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Tamamlandı (`e2b3ce4`) |
-| **8** | Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim | Planlandı |
+| **8** | Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim | Tamamlandı |
 
 ---
 
@@ -80,8 +80,11 @@
 - [x] **Manuel Geliştirme Test Bildirimlerinin ve Sentetik Verilerin Temizliği:** `kampus360` geliştirme veritabanındaki tüm sentetik ve manuel test bildirimleri ile `uploads/issues/` içindeki test fotoğrafı temizlendi (**0 bildirim**, kullanıcı hesapları korundu; sunum için gerektiğinde `scripts/seed_synthetic_spatial_demo.py --seed` ile sentetik demo verisi yeniden yüklenebilir).
 - [x] **Bildirim Sahibi Düzenleme ve Silme Akışı (Aşama 7 Sonrası Revizyon):**
   - [issues.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/backend/app/routes/issues.py) içine yalnızca bildirim sahibinin `open` (*Yeni*) durumundaki kayıtlarını düzenlemesi (`PATCH /api/issues/<id>`) ve kalıcı olarak silmesi (`DELETE /api/issues/<id>`, fotoğraf temizliği dahil; işlem görmüş kayıtlarda `409`) eklendi.
-  - Ortak detay paneli ([issue-detail.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/components/issue-detail.js)), [my-issues.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/my-issues.js) ve [map.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/map.js) üzerinden satır-içi düzenleme formu ve onaylı silme eklendi; [test_issue_owner_edit_delete.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/tests/test_issue_owner_edit_delete.py) ile **`64/64 pytest PASSED`** doğrulandı.
-- [ ] **Bildirim Revizyonu Yerel Commit ve Aşama 8 Başlangıcı:** Bildirim sahibi düzenleme/silme revizyonu yerel commit ve Aşama 8 (Akademik Çıktılar, `README.md` hızlı kurulum, Canlı Sunum Demo Rehberi ve QGIS harita çıktıları) için kullanıcı onayı beklenmektedir.
+  - Ortak detay paneli ([issue-detail.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/components/issue-detail.js)), [my-issues.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/my-issues.js) ve [map.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/map.js) üzerinden satır-içi düzenleme formu ve onaylı silme eklendi; [test_issue_owner_edit_delete.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/tests/test_issue_owner_edit_delete.py) ile **`64/64 pytest PASSED`** doğrulandı (`6cc2303`).
+- [x] **Aşama 8 Akademik Çıktılar, Canlı Sunum Rehberi ve 300 DPI Haritalar:**
+  - [README.md](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/README.md) baştan sona sıfırdan kurulum, servis başlatma/kontrol, test ve harita üretim yönergeleriyle güncellendi; [CANLI_SUNUM_REHBERI.md](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/docs/CANLI_SUNUM_REHBERI.md) oluşturuldu.
+  - Windows `python-qgis-ltr.bat` headless çalıştırmasında Windows Uygulama Denetimi politikası `qgis._core` DLL yüklemesini engellediğinden, QGIS proje betiği ([export_qgis_maps.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/scripts/export_qgis_maps.py)) korunarak canlı GeoServer WMS (`EPSG:3857`) + geçici PostGIS GeoJSON katmanlarıyla çalışan [export_cartographic_maps.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/scripts/export_cartographic_maps.py) eklendi ve `gis/exports/` altında 2 adet 300 DPI A4 yatay PNG (`01_esentepe_calisma_alani.png`, `02_ornek_mekansal_analiz_sentetik.png`) üretilip görsel olarak doğrulandı.
+- [x] **Aşama 8 Yerel Commit ve Son Teslim:** Aşama 8 çıktıları yerel Git üzerinde commit edilerek proje son teslim hâline getirildi.
 
 ---
 

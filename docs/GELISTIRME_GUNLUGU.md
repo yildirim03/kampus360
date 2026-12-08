@@ -501,4 +501,14 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - `backend/app/routes/issues.py` içinde yalnızca bildirim sahibinin `status = 'open'` durumundaki kendi bildirimini güncellemesi (`PATCH`, başlık/açıklama/kategori) ve kalıcı silmesi (`DELETE`, `issue_supports`/`issue_status_history` cascade + diskteki fotoğrafın `delete_stored_photo` ile temizlenmesi) eklendi; başka kullanıcılarda `403`, yönetici işlemine alınmış (`in_review`, `planned`, `resolved`, `rejected`) kayıtlarda `409 Conflict` döndürülür.
   - `frontend/assets/js/components/issue-detail.js`, `components.css`, `pages/my-issues.js` ve `pages/map.js` üzerinden satır-içi düzenleme formu, satır-içi onaylı silme (`role="alertdialog"`) ve liste/harita anlık senkronizasyonu bağlandı.
   - `docs/API_DOKUMANTASYONU.md` güncellendi; `tests/test_issue_owner_edit_delete.py` eklendi.
-  - Doğrulama: **`64/64 pytest PASSED`**, `ruff check .` **0 hata**, `./scripts/check_status.sh` tüm servisler `[OK]`. Yerel commit ve Aşama 8 geçişi için kullanıcı onayı beklenmektedir.
+  - Doğrulama: **`64/64 pytest PASSED`**, `ruff check .` **0 hata**, `./scripts/check_status.sh` tüm servisler `[OK]`. Yerel commit (`6cc2303`) tamamlandı ve Aşama 8'e geçildi.
+
+### 2026-12-08 — Aşama 8: Akademik Çıktılar, Canlı Sunum Hazırlığı ve 300 DPI Harita Çıktıları
+- **Kapsam ve Hedef:** Ders sonu teslimi, canlı demo akışı ve 300 DPI akademik harita çıktıları tamamlandı; `kampus360` geliştirme veritabanı temiz durumda (`0` bildirim, `8` kullanıcı hesabı) korundu.
+- **README ve Canlı Sunum Rehberi:**
+  - `README.md` kurulum adımları, servis yönetimi (`start_all.sh`, `check_status.sh`, `stop_all.sh`), test/linter komutları, harita üretim betikleri ve güncel dokümantasyon diziniyle baştan güncellendi.
+  - `docs/CANLI_SUNUM_REHBERI.md` hazırlandı: ön kontrol, test/demo hesapları, canlı oluştur-düzenle-sil akışı, yönetici durum güncelleme ve geri temizleme adımları belgelendi.
+- **300 DPI Akademik Harita Çıktıları (`gis/exports/`):**
+  - `scripts/export_qgis_maps.py` QGIS Masaüstü 3.44 / PyQGIS düzeni için eklendi; Windows Uygulama Denetimi ilkesi `qgis._core` DLL yüklemesini headless ortamda engellediği için harici bağımlılık eklemeden canlı GeoServer WMS (`EPSG:3857`, R-10 SLD, `dpi:240`) + geri alınan (`ROLLBACK`) test işlemiyle dışa aktarılan sentetik PostGIS GeoJSON katmanlarını birleştiren `scripts/export_cartographic_maps.py` geliştirildi.
+  - `gis/exports/01_esentepe_calisma_alani.png` ve `gis/exports/02_ornek_mekansal_analiz_sentetik.png` (`3508×2480 px`, A4 yatay, 300 DPI) üretildi; her iki çıktı görsel olarak incelenerek başlık, koordinat gratikülü, metrik ölçek çubuğu, kuzey oku, R-10 SLD lejant, sentetik veri uyarı şeridi ve ODbL 1.0 kaynakçasının çakışmasız render edildiği doğrulandı.
+- **Son Teslim Durumu:** Aşama 8 doğrulamaları tamamlandı ve kullanıcı onayıyla yerel `git commit` işlemi gerçekleştirilerek proje sunuma ve son teslime hazır hâle getirildi.
