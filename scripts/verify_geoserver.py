@@ -123,8 +123,8 @@ def main() -> int:
 
     # 4. CQL_FILTER doğrulamaları (WFS + WMS)
     cql_tests = [
-        ("vw_issues_public", "status='open'", "status", "open", 1),
-        ("vw_issues_public", "is_synthetic=true", "is_synthetic", True, 1),
+        ("vw_issues_public", "status='open'", "status", "open", 0),
+        ("vw_issues_public", "is_synthetic=true", "is_synthetic", True, 0),
         ("vw_issues_public", "is_synthetic=false", "is_synthetic", False, 0),
         ("vw_issue_priority", "priority_score > 0", None, None, 0),
         ("vw_building_issue_stats", "open_issue_count > 0", None, None, 0),

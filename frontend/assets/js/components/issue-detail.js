@@ -12,6 +12,7 @@
 
 import { ApiError, apiRequest } from "../core/api.js";
 import { ISSUE_STATUSES, ROUTES } from "../core/constants.js";
+import { fetchCampusConfig } from "../map/campus-config.js";
 import { createIcon, createStatusBadge, el, formatDateTr, renderAlert } from "./ui.js";
 
 function formatBuildingLabel(building) {
@@ -42,6 +43,8 @@ export function createIssueDetailPanel({
   onFocusIssue,
   onSupportChanged,
   onStatusUpdated,
+  onIssueUpdated,
+  onIssueDeleted,
 }) {
   if (!drawerEl) {
     throw new Error("Bildirim detay paneli hedefi bulunamadı.");
@@ -53,6 +56,7 @@ export function createIssueDetailPanel({
   let detailController = null;
   let supportBusy = false;
   let statusBusy = false;
+  let ownerBusy = false;
   let lastTriggerEl = null;
 
   const close = () => {
@@ -146,7 +150,7 @@ export function createIssueDetailPanel({
     retryBtn.focus();
   };
 
-  const renderIssue = (issue, { statusSuccessMessage = "" } = {}) => {
+  const renderIssue = (issue, { statusSuccessMessage = "", ownerSuccessMessage = "" } = {}) => {
     currentIssue = issue;
     drawerEl.textContent = "";
     drawerEl.hidden = false;
@@ -425,6 +429,293 @@ export function createIssueDetailPanel({
       );
     }
     body.appendChild(photoSection);
+
+    // Bildirim sahibi işlemleri (yalnızca öğrenci modunda ve kendi bildiriminde)
+    if (!isAdminMode && isAuth && issue.is_owner) {
+      const ownerSection = el(
+        "section",
+        { className: "detail-section detail-owner-section", "aria-label": "Bildirim yönetimi" },
+        [el("h3", { className: "detail-section-title", text: "Bildirim İşlemleri" })]
+      );
+
+      if (issue.status !== "open") {
+        ownerSection.appendChild(
+          el("p", {
+            className: "detail-owner-lock-note",
+            text: "Bu bildirim yönetici işlemine alındığı için artık düzenlenemez veya silinemez.",
+          })
+        );
+      } else {
+        const ownerFeedbackEl = el("div", {
+          id: "owner-action-feedback",
+          className: "detail-owner-feedback",
+          "aria-live": "polite",
+        });
+        if (ownerSuccessMessage) {
+          renderAlert(ownerFeedbackEl, "success", ownerSuccessMessage);
+        }
+
+        const editBtn = el(
+          "button",
+          {
+            type: "button",
+            id: "detail-owner-edit-btn",
+            className: "btn btn-secondary btn-sm",
+          },
+          [el("span", { text: "Düzenle" })]
+        );
+        const deleteBtn = el(
+          "button",
+          {
+            type: "button",
+            id: "detail-owner-delete-btn",
+            className: "btn btn-danger btn-sm",
+          },
+          [el("span", { text: "Sil" })]
+        );
+        const ownerActionRow = el("div", { className: "detail-owner-actions" }, [
+          editBtn,
+          deleteBtn,
+        ]);
+
+        // Satır içi silme onay kutusu
+        const deleteConfirmYesBtn = el("button", {
+          type: "button",
+          id: "owner-delete-confirm-yes",
+          className: "btn btn-danger btn-sm",
+          text: "Evet, Kalıcı Olarak Sil",
+        });
+        const deleteConfirmNoBtn = el("button", {
+          type: "button",
+          id: "owner-delete-confirm-no",
+          className: "btn btn-secondary btn-sm",
+          text: "Vazgeç",
+        });
+        const deleteConfirmBox = el(
+          "div",
+          {
+            id: "owner-delete-confirm",
+            className: "detail-owner-confirm",
+            role: "alertdialog",
+            "aria-label": "Bildirimi silme onayı",
+            hidden: "hidden",
+          },
+          [
+            el("p", {
+              className: "detail-owner-confirm-text",
+              text: "Bu bildirim (varsa fotoğrafı ve destekleri dahil) kalıcı olarak silinecek. Emin misiniz?",
+            }),
+            el("div", { className: "detail-owner-confirm-actions" }, [
+              deleteConfirmYesBtn,
+              deleteConfirmNoBtn,
+            ]),
+          ]
+        );
+        deleteConfirmBox.hidden = true;
+
+        // Satır içi düzenleme formu
+        const titleInput = el("input", {
+          type: "text",
+          id: "owner-edit-title",
+          className: "form-control",
+          name: "title",
+          minlength: "5",
+          maxlength: "160",
+          value: issue.title || "",
+        });
+        titleInput.value = issue.title || "";
+
+        const catCode = (issue.category && issue.category.code) || "";
+        const catName = (issue.category && issue.category.name) || catCode || "Kategori";
+        const catSelect = el("select", {
+          id: "owner-edit-category",
+          className: "form-select",
+          name: "category_code",
+        }, [el("option", { value: catCode, text: catName })]);
+        catSelect.value = catCode;
+
+        const descInput = el("textarea", {
+          id: "owner-edit-description",
+          className: "form-textarea",
+          name: "description",
+          rows: "4",
+          minlength: "10",
+          maxlength: "2000",
+        });
+        descInput.value = issue.description || "";
+
+        const saveBtn = el("button", {
+          type: "submit",
+          id: "owner-edit-save-btn",
+          className: "btn btn-primary btn-sm",
+          text: "Kaydet",
+        });
+        const cancelEditBtn = el("button", {
+          type: "button",
+          id: "owner-edit-cancel-btn",
+          className: "btn btn-secondary btn-sm",
+          text: "Vazgeç",
+        });
+
+        const editForm = el(
+          "form",
+          {
+            id: "owner-edit-form",
+            className: "owner-edit-form",
+            novalidate: "novalidate",
+            hidden: "hidden",
+          },
+          [
+            el("div", { className: "form-group" }, [
+              el("label", { className: "form-label", for: "owner-edit-title", text: "Başlık" }),
+              titleInput,
+            ]),
+            el("div", { className: "form-group" }, [
+              el("label", { className: "form-label", for: "owner-edit-category", text: "Kategori" }),
+              catSelect,
+            ]),
+            el("div", { className: "form-group" }, [
+              el("label", { className: "form-label", for: "owner-edit-description", text: "Açıklama" }),
+              descInput,
+            ]),
+            el("div", { className: "detail-owner-confirm-actions" }, [saveBtn, cancelEditBtn]),
+          ]
+        );
+        editForm.hidden = true;
+
+        editBtn.addEventListener("click", async () => {
+          deleteConfirmBox.hidden = true;
+          editForm.hidden = !editForm.hidden;
+          renderAlert(ownerFeedbackEl, "info", "");
+          if (!editForm.hidden) {
+            try {
+              const cfg = await fetchCampusConfig();
+              if (cfg && Array.isArray(cfg.categories) && cfg.categories.length > 0) {
+                catSelect.textContent = "";
+                cfg.categories.forEach((cat) => {
+                  const opt = el("option", { value: cat.code, text: cat.name });
+                  if (cat.code === catCode) opt.selected = true;
+                  catSelect.appendChild(opt);
+                });
+              }
+            } catch {
+              // Mevcut kategori seçeneği korunur
+            }
+            titleInput.focus();
+          }
+        });
+
+        cancelEditBtn.addEventListener("click", () => {
+          editForm.hidden = true;
+          titleInput.value = issue.title || "";
+          descInput.value = issue.description || "";
+          renderAlert(ownerFeedbackEl, "info", "");
+          editBtn.focus();
+        });
+
+        editForm.addEventListener("submit", async (evt) => {
+          evt.preventDefault();
+          if (ownerBusy) return;
+
+          const nextTitle = titleInput.value.trim();
+          const nextDesc = descInput.value.trim();
+          const nextCat = catSelect.value;
+
+          if (nextTitle.length < 5 || nextTitle.length > 160) {
+            renderAlert(ownerFeedbackEl, "danger", "Başlık 5 ile 160 karakter arasında olmalıdır.");
+            titleInput.focus();
+            return;
+          }
+          if (nextDesc.length < 10 || nextDesc.length > 2000) {
+            renderAlert(
+              ownerFeedbackEl,
+              "danger",
+              "Açıklama 10 ile 2000 karakter arasında olmalıdır."
+            );
+            descInput.focus();
+            return;
+          }
+
+          ownerBusy = true;
+          saveBtn.disabled = true;
+          saveBtn.setAttribute("aria-busy", "true");
+          renderAlert(ownerFeedbackEl, "info", "");
+
+          try {
+            const res = await apiRequest(`/api/issues/${currentIssue.id}`, {
+              method: "PATCH",
+              body: {
+                title: nextTitle,
+                description: nextDesc,
+                category_code: nextCat,
+              },
+            });
+            ownerBusy = false;
+            const updatedIssue = (res && res.issue) || currentIssue;
+            renderIssue(updatedIssue, {
+              ownerSuccessMessage: (res && res.message) || "Bildiriminiz güncellendi.",
+            });
+            if (typeof onIssueUpdated === "function") {
+              onIssueUpdated({ issue: updatedIssue });
+            }
+          } catch (err) {
+            ownerBusy = false;
+            saveBtn.disabled = false;
+            saveBtn.removeAttribute("aria-busy");
+            renderAlert(
+              ownerFeedbackEl,
+              "danger",
+              (err && err.message) || "Bildirim güncellenirken bir hata oluştu."
+            );
+          }
+        });
+
+        deleteBtn.addEventListener("click", () => {
+          editForm.hidden = true;
+          deleteConfirmBox.hidden = !deleteConfirmBox.hidden;
+          renderAlert(ownerFeedbackEl, "info", "");
+          if (!deleteConfirmBox.hidden) {
+            deleteConfirmNoBtn.focus();
+          }
+        });
+
+        deleteConfirmNoBtn.addEventListener("click", () => {
+          deleteConfirmBox.hidden = true;
+          deleteBtn.focus();
+        });
+
+        deleteConfirmYesBtn.addEventListener("click", async () => {
+          if (ownerBusy) return;
+          ownerBusy = true;
+          deleteConfirmYesBtn.disabled = true;
+          deleteConfirmYesBtn.setAttribute("aria-busy", "true");
+          renderAlert(ownerFeedbackEl, "info", "");
+
+          const targetId = currentIssue.id;
+          try {
+            const res = await apiRequest(`/api/issues/${targetId}`, { method: "DELETE" });
+            ownerBusy = false;
+            close();
+            if (typeof onIssueDeleted === "function") {
+              onIssueDeleted({ issueId: targetId, result: res });
+            }
+          } catch (err) {
+            ownerBusy = false;
+            deleteConfirmYesBtn.disabled = false;
+            deleteConfirmYesBtn.removeAttribute("aria-busy");
+            renderAlert(
+              ownerFeedbackEl,
+              "danger",
+              (err && err.message) || "Bildirim silinirken bir hata oluştu."
+            );
+          }
+        });
+
+        ownerSection.append(ownerActionRow, ownerFeedbackEl, editForm, deleteConfirmBox);
+      }
+
+      body.appendChild(ownerSection);
+    }
 
     // Yönetici durum güncelleme formu (yalnızca mode === "admin")
     if (isAdminMode) {

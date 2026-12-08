@@ -492,3 +492,13 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - **Doğrulama Sonuçları:**
   - `pytest -v`: **61/61 PASSED** (`tests/test_stage7_finalization.py` dahil), `ruff check .`: **0 hata**, `bash -n scripts/*.sh`: **0 hata**, `scripts/verify_geoserver.py`: **8/8 katman + WMS `GetFeatureInfo`**, `./scripts/check_status.sh`: tüm servisler `[OK]`.
   - Kullanıcı onayı olmadan `git commit`/`git push` yapılmadı; Aşama 7 kullanıcı onayı ve Aşama 8 (Akademik Çıktılar, Canlı Sunum Hazırlığı) başlangıcı beklenmektedir.
+
+---
+
+### 2026-12-08 — Aşama 7 Yerel Commit (`e2b3ce4`) ve Bildirim Sahibi Düzenleme / Silme Revizyonu
+- **Aşama 7 Commit:** Kullanıcı onayıyla Aşama 7 değişiklikleri WSL Git üzerinden yerel olarak commit edildi (`e2b3ce4`).
+- **Bildirim Sahibi Düzenleme & Silme (`PATCH` / `DELETE /api/issues/<id>`):**
+  - `backend/app/routes/issues.py` içinde yalnızca bildirim sahibinin `status = 'open'` durumundaki kendi bildirimini güncellemesi (`PATCH`, başlık/açıklama/kategori) ve kalıcı silmesi (`DELETE`, `issue_supports`/`issue_status_history` cascade + diskteki fotoğrafın `delete_stored_photo` ile temizlenmesi) eklendi; başka kullanıcılarda `403`, yönetici işlemine alınmış (`in_review`, `planned`, `resolved`, `rejected`) kayıtlarda `409 Conflict` döndürülür.
+  - `frontend/assets/js/components/issue-detail.js`, `components.css`, `pages/my-issues.js` ve `pages/map.js` üzerinden satır-içi düzenleme formu, satır-içi onaylı silme (`role="alertdialog"`) ve liste/harita anlık senkronizasyonu bağlandı.
+  - `docs/API_DOKUMANTASYONU.md` güncellendi; `tests/test_issue_owner_edit_delete.py` eklendi.
+  - Doğrulama: **`64/64 pytest PASSED`**, `ruff check .` **0 hata**, `./scripts/check_status.sh` tüm servisler `[OK]`. Yerel commit ve Aşama 8 geçişi için kullanıcı onayı beklenmektedir.

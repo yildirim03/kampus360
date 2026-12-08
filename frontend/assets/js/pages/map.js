@@ -611,6 +611,16 @@ async function initMapPage() {
             reportController.syncSimilarSupportCount(issueId, support_count);
           }
         },
+        onIssueUpdated: async ({ issue }) => {
+          if (issue && issue.id) {
+            await loadIssues({ selectIssueId: issue.id, focusSelected: false });
+          } else {
+            await loadIssues();
+          }
+        },
+        onIssueDeleted: async () => {
+          await loadIssues();
+        },
       });
 
       reportController = createIssueReportController({

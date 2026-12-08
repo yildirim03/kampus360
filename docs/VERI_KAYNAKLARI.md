@@ -54,8 +54,8 @@ Tüm katmanlar `EPSG:4326` koordinat sisteminde [gis/processed/esentepe_kampus.g
 
 ## 5. Sentetik / Test Verileri Politikası
 
-- Geliştirme veritabanındaki (`kampus360`) sorun bildirimleri (`issues`) tablosunda toplam **12 sentetik/test kaydı** (`is_synthetic = TRUE`, 8 sentetik demo + 4 sentetik olarak işaretlenmiş manuel geliştirme testi) ve **0 gerçek kampüs saha kaydı** (`is_synthetic = FALSE`) bulunmaktadır.
-- Tüm örnek ve sunum bildirimleri veritabanında `is_synthetic = TRUE` bayrağıyla gerçek verilerden ayrılır; öğrenci haritasının varsayılan görünümünde ve gerçek veri analiz kapsamlarında (`include_synthetic = false`) yer almaz, gerçek öğrenci/kurum verisi gibi sunulmaz.
+- Geliştirme veritabanındaki (`kampus360`) sorun bildirimleri (`issues`) tablosunda şu aşamada **0 kayıt** (hem sentetik test kayıtları hem önceki manuel geliştirme bildirimleri ile test fotoğrafları temizlenmiştir) bulunmaktadır.
+- Sunum veya demo için gerektiğinde `.venv/bin/python scripts/seed_synthetic_spatial_demo.py --seed` ile `is_synthetic = TRUE` bayraklı örnek kayıtlar yeniden oluşturulabilir (`--clean` ile geri temizlenebilir). Bu kayıtlar gerçek verilerden ayrılır ve gerçek öğrenci/kurum verisi gibi sunulmaz.
 
 ---
 

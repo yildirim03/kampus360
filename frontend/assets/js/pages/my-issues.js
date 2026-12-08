@@ -51,6 +51,21 @@ async function initMyIssuesPage() {
       }
       renderList();
     },
+    onIssueUpdated: ({ issue }) => {
+      if (!issue) return;
+      const idx = allMyIssues.findIndex((it) => Number(it.id) === Number(issue.id));
+      if (idx !== -1) {
+        allMyIssues[idx] = { ...allMyIssues[idx], ...issue };
+      }
+      renderList();
+      renderAlert(alertBox, "success", `#${issue.id} numaralı bildiriminiz güncellendi.`);
+    },
+    onIssueDeleted: ({ issueId }) => {
+      allMyIssues = allMyIssues.filter((it) => Number(it.id) !== Number(issueId));
+      selectedId = null;
+      renderList();
+      renderAlert(alertBox, "success", `#${issueId} numaralı bildiriminiz kalıcı olarak silindi.`);
+    },
   });
 
   const syncSelectedHighlight = () => {

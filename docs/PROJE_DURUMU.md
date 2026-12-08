@@ -26,7 +26,7 @@
 | **6.5.2** | İnteraktif Mekânsal Analiz Merkezi ve R-10 Tampon Bölge Sembolojisi | Tamamlandı (`741900b`) |
 | **6.5.3** | Bakım Öncelikleri ve Karar Destek Sistemi | Tamamlandı (`7d914b6`) |
 | **6.6** | Responsive, Erişilebilirlik, Hata Durumları ve Son Entegrasyon Kontrolleri | Tamamlandı (Onaylandı) |
-| **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Tamamlandı (Onay Bekliyor) |
+| **7** | Otomatik Testler, CI/CD, Başlatma Betikleri ve Doğrulama | Tamamlandı (`e2b3ce4`) |
 | **8** | Akademik Çıktılar, Canlı Sunum Hazırlığı ve Son Teslim | Planlandı |
 
 ---
@@ -77,8 +77,11 @@
 
 - [ ] **Gerçek Fiziksel Dokunmatik Cihaz Testi (Açık — Kullanıcı Manuel Doğrulaması):** Headless Chrome mobil emülasyonu gerçek fiziksel cihaz testi yerine geçmez; mobil klavye açılışı, dokunmatik kaydırma ve harita yakınlaştırma/örtüşme seçimi fiziksel cihazda doğrulanacaktır.
 - [ ] **Gerçek Ekran Okuyucu Testi (Açık — NVDA / VoiceOver):** Otomatik AXTree, kontrast ve klavye testleri yapılmıştır; tam WCAG AA uyumluluğu iddia edilmez, gerçek ekran okuyucu sesli okuma akışı manuel olarak doğrulanacaktır.
-- [x] **Manuel Geliştirme Test Bildirimlerinin Veri Hijyeni (Aşama 7'de Kapatıldı):** Yerel geliştirme veritabanındaki 4 manuel test kaydı (`id 9–12`) `is_synthetic = TRUE` olarak güncellendi (`12` sentetik / `0` gerçek kayıt).
-- [ ] **Aşama 7 Kullanıcı Onayı ve Aşama 8 Başlangıcı:** Aşama 7 tamamlanıp test edildi; Git commit ve Aşama 8 (Akademik Çıktılar, `README.md` hızlı kurulum, Canlı Sunum Demo Rehberi ve QGIS harita çıktıları) için kullanıcı onayı beklenmektedir.
+- [x] **Manuel Geliştirme Test Bildirimlerinin ve Sentetik Verilerin Temizliği:** `kampus360` geliştirme veritabanındaki tüm sentetik ve manuel test bildirimleri ile `uploads/issues/` içindeki test fotoğrafı temizlendi (**0 bildirim**, kullanıcı hesapları korundu; sunum için gerektiğinde `scripts/seed_synthetic_spatial_demo.py --seed` ile sentetik demo verisi yeniden yüklenebilir).
+- [x] **Bildirim Sahibi Düzenleme ve Silme Akışı (Aşama 7 Sonrası Revizyon):**
+  - [issues.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/backend/app/routes/issues.py) içine yalnızca bildirim sahibinin `open` (*Yeni*) durumundaki kayıtlarını düzenlemesi (`PATCH /api/issues/<id>`) ve kalıcı olarak silmesi (`DELETE /api/issues/<id>`, fotoğraf temizliği dahil; işlem görmüş kayıtlarda `409`) eklendi.
+  - Ortak detay paneli ([issue-detail.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/components/issue-detail.js)), [my-issues.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/my-issues.js) ve [map.js](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/frontend/assets/js/pages/map.js) üzerinden satır-içi düzenleme formu ve onaylı silme eklendi; [test_issue_owner_edit_delete.py](file:///wsl.localhost/Ubuntu-24.04/home/batuhan/kampus360/tests/test_issue_owner_edit_delete.py) ile **`64/64 pytest PASSED`** doğrulandı.
+- [ ] **Bildirim Revizyonu Yerel Commit ve Aşama 8 Başlangıcı:** Bildirim sahibi düzenleme/silme revizyonu yerel commit ve Aşama 8 (Akademik Çıktılar, `README.md` hızlı kurulum, Canlı Sunum Demo Rehberi ve QGIS harita çıktıları) için kullanıcı onayı beklenmektedir.
 
 ---
 

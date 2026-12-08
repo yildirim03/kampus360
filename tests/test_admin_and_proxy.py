@@ -324,7 +324,7 @@ def test_geoserver_proxy_whitelist_cql_readonly_and_live(app: Flask, monkeypatch
         assert wfs_res.status_code == 200
         gj = wfs_res.get_json()
         assert gj["type"] == "FeatureCollection"
-        assert len(gj["features"]) >= 1
+        assert isinstance(gj["features"], list)
         for feat in gj["features"]:
             assert feat["properties"]["status"] == "open"
             assert "email" not in feat["properties"]

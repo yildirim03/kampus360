@@ -671,6 +671,185 @@ def get_issue_detail(issue_id: int):
     return jsonify({"issue": payload}), 200
 
 
+@issues_bp.patch("/<int:issue_id>")
+@login_required
+@csrf_required
+def update_my_issue(issue_id: int):
+    """Bildirim sahibinin yalnızca 'open' durumundaki bildirimini düzenlemesini sağlar."""
+    user = load_current_user()
+    assert user is not None
+
+    payload = request.get_json(silent=True) or {}
+    title = str(payload.get("title", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    category_code = str(payload.get("category_code", "")).strip()
+
+    if len(title) < 5 or len(title) > 160:
+        return jsonify({"error": "Başlık 5 ile 160 karakter arasında olmalıdır."}), 400
+    if len(description) < 10 or len(description) > 2000:
+        return jsonify({"error": "Açıklama 10 ile 2000 karakter arasında olmalıdır."}), 400
+    if not category_code:
+        return jsonify({"error": "Sorun kategorisi (category_code) zorunludur."}), 400
+
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute("SELECT id, user_id, status FROM issues WHERE id = %s", (issue_id,))
+        existing = cur.fetchone()
+        if not existing:
+            return jsonify({"error": "Bildirim bulunamadı."}), 404
+        if int(existing["user_id"]) != int(user["id"]):
+            return (
+                jsonify(
+                    {"error": "Yalnızca kendi oluşturduğunuz bildirimleri düzenleyebilirsiniz."}
+                ),
+                403,
+            )
+        if existing["status"] != "open":
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "Yalnızca 'Yeni' durumundaki (henüz işleme alınmamış) "
+                            "bildirimler düzenlenebilir."
+                        )
+                    }
+                ),
+                409,
+            )
+
+        cur.execute(
+            "SELECT id FROM issue_categories WHERE code = %s AND is_active = TRUE",
+            (category_code,),
+        )
+        cat = cur.fetchone()
+        if not cat:
+            return jsonify({"error": "Geçersiz veya pasif sorun kategorisi."}), 400
+
+        cur.execute(
+            """
+            UPDATE issues
+            SET title = %s, description = %s, category_id = %s
+            WHERE id = %s
+            """,
+            (title, description, cat["id"], issue_id),
+        )
+        conn.commit()
+
+        cur.execute(
+            """
+            SELECT
+                i.id,
+                i.user_id,
+                c.code AS campus_code,
+                i.category_id,
+                cat.code AS category_code,
+                cat.name AS category_name,
+                cat.color_hex,
+                cat.priority_weight,
+                i.building_id,
+                b.name AS building_name,
+                i.title,
+                i.description,
+                i.status,
+                i.photo_path,
+                i.is_synthetic,
+                ST_X(i.geom) AS lon,
+                ST_Y(i.geom) AS lat,
+                i.created_at,
+                i.updated_at,
+                (SELECT COUNT(*) FROM issue_supports s WHERE s.issue_id = i.id) AS support_count,
+                EXISTS (
+                    SELECT 1 FROM issue_supports ms
+                    WHERE ms.issue_id = i.id AND ms.user_id = %s
+                ) AS supported_by_me
+            FROM issues i
+            JOIN campuses c ON c.id = i.campus_id
+            JOIN issue_categories cat ON cat.id = i.category_id
+            LEFT JOIN campus_buildings b ON b.id = i.building_id
+            WHERE i.id = %s
+            """,
+            (int(user["id"]), issue_id),
+        )
+        updated_row = cur.fetchone()
+
+        cur.execute(
+            """
+            SELECT
+                h.id,
+                h.old_status,
+                h.new_status,
+                h.note,
+                h.changed_at,
+                u.role AS changed_by_role
+            FROM issue_status_history h
+            JOIN users u ON u.id = h.changed_by
+            WHERE h.issue_id = %s
+            ORDER BY h.changed_at ASC, h.id ASC
+            """,
+            (issue_id,),
+        )
+        history = [
+            {
+                "id": int(h["id"]),
+                "old_status": h["old_status"],
+                "new_status": h["new_status"],
+                "note": h["note"],
+                "changed_by_role": h["changed_by_role"],
+                "changed_at": h["changed_at"].isoformat(),
+            }
+            for h in cur.fetchall()
+        ]
+
+    issue_payload = _serialize_issue(updated_row, user)
+    issue_payload["status_history"] = history
+    return jsonify({"message": "Bildiriminiz güncellendi.", "issue": issue_payload}), 200
+
+
+@issues_bp.delete("/<int:issue_id>")
+@login_required
+@csrf_required
+def delete_my_issue(issue_id: int):
+    """Bildirim sahibinin yalnızca 'open' durumundaki bildirimini kalıcı olarak siler."""
+    user = load_current_user()
+    assert user is not None
+
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, user_id, status, photo_path FROM issues WHERE id = %s",
+            (issue_id,),
+        )
+        existing = cur.fetchone()
+        if not existing:
+            return jsonify({"error": "Bildirim bulunamadı."}), 404
+        if int(existing["user_id"]) != int(user["id"]):
+            return (
+                jsonify({"error": "Yalnızca kendi oluşturduğunuz bildirimleri silebilirsiniz."}),
+                403,
+            )
+        if existing["status"] != "open":
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "Yalnızca 'Yeni' durumundaki (henüz işleme alınmamış) "
+                            "bildirimler silinebilir."
+                        )
+                    }
+                ),
+                409,
+            )
+
+        photo_path = existing.get("photo_path")
+        cur.execute("DELETE FROM issues WHERE id = %s", (issue_id,))
+        conn.commit()
+
+    if photo_path:
+        delete_stored_photo(current_app.config["UPLOAD_DIR"], photo_path)
+
+    return jsonify({"message": "Bildiriminiz silindi.", "deleted_issue_id": issue_id}), 200
+
+
 @issues_bp.post("/<int:issue_id>/support")
 @login_required
 @csrf_required
