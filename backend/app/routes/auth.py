@@ -17,6 +17,7 @@ from app.security import (
     establish_user_session,
     load_current_user,
     login_required,
+    was_session_expired,
 )
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -180,7 +181,16 @@ def me():
     """Aktif oturum durumunu ve CSRF anahtarını döndürür."""
     user = load_current_user()
     if user is None:
-        return jsonify({"authenticated": False, "user": None}), 200
+        return (
+            jsonify(
+                {
+                    "authenticated": False,
+                    "user": None,
+                    "session_expired": was_session_expired(),
+                }
+            ),
+            200,
+        )
     return (
         jsonify(
             {

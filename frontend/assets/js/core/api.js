@@ -97,6 +97,12 @@ export async function apiRequest(path, options = {}) {
     const message =
       (payload && typeof payload.error === "string" && payload.error) ||
       defaultErrorMessage(response.status);
+    if (response.status === 401 && payload && payload.session_expired === true) {
+      clearCsrfToken();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("kampus360:session-expired", { detail: { message } }));
+      }
+    }
     throw new ApiError(message, response.status, payload);
   }
 

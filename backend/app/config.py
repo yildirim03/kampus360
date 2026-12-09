@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -46,6 +47,15 @@ class BaseConfig:
 
         self.SESSION_COOKIE_HTTPONLY = True
         self.SESSION_COOKIE_SAMESITE = "Lax"
+        self.SESSION_IDLE_TIMEOUT_SECONDS = max(
+            60, int(os.getenv("SESSION_IDLE_TIMEOUT_SECONDS", "1800"))
+        )
+        self.SESSION_ABSOLUTE_TIMEOUT_SECONDS = max(
+            300, int(os.getenv("SESSION_ABSOLUTE_TIMEOUT_SECONDS", "28800"))
+        )
+        self.PERMANENT_SESSION_LIFETIME = timedelta(
+            seconds=self.SESSION_ABSOLUTE_TIMEOUT_SECONDS
+        )
 
         self.RATE_LIMIT_ENABLED = (
             os.getenv("RATE_LIMIT_ENABLED", "true").strip().lower()

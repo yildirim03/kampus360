@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hmac
 import secrets
+import time
 from collections.abc import Callable
 from functools import wraps
 from typing import Any
 
-from flask import g, jsonify, request, session
+from flask import current_app, g, jsonify, request, session
 
 from app.db import get_db
 
@@ -24,20 +25,50 @@ def ensure_csrf_token() -> str:
 
 def establish_user_session(user: dict[str, Any]) -> str:
     """Oturum sabitleme (session fixation) korumasıyla yeni oturum başlatır."""
+    now = int(time.time())
     session.clear()
     session["user_id"] = int(user["id"])
     session["role"] = str(user["role"])
     session["campus_id"] = int(user["campus_id"])
+    session["login_at"] = now
+    session["last_active_at"] = now
     return ensure_csrf_token()
 
 
+def was_session_expired() -> bool:
+    """Mevcut istekte zaman aşımı nedeniyle oturumun sonlandırılıp sonlandırılmadığını döner."""
+    return bool(getattr(g, "session_expired", False))
+
+
 def load_current_user() -> dict[str, Any] | None:
-    """Oturumdaki kullanıcıyı veritabanından doğrular ve `g.current_user` içinde önbellekler."""
+    """Oturum zaman aşımını ve kullanıcıyı DB'den doğrulayıp `g.current_user` içine önbellekler."""
     if hasattr(g, "current_user"):
         return g.current_user
 
+    g.session_expired = False
     user_id = session.get("user_id")
-    if not isinstance(user_id, int):
+    if not isinstance(user_id, int) or isinstance(user_id, bool):
+        g.current_user = None
+        return None
+
+    now = int(time.time())
+    login_at = session.get("login_at")
+    last_active_at = session.get("last_active_at")
+    idle_limit = int(current_app.config.get("SESSION_IDLE_TIMEOUT_SECONDS", 1800))
+    abs_limit = int(current_app.config.get("SESSION_ABSOLUTE_TIMEOUT_SECONDS", 28800))
+
+    invalid_stamps = (
+        not isinstance(login_at, int)
+        or isinstance(login_at, bool)
+        or not isinstance(last_active_at, int)
+        or isinstance(last_active_at, bool)
+    )
+    idle_expired = not invalid_stamps and idle_limit > 0 and (now - last_active_at) > idle_limit
+    abs_expired = not invalid_stamps and abs_limit > 0 and (now - login_at) > abs_limit
+
+    if invalid_stamps or idle_expired or abs_expired:
+        session.clear()
+        g.session_expired = True
         g.current_user = None
         return None
 
@@ -67,6 +98,8 @@ def load_current_user() -> dict[str, Any] | None:
         g.current_user = None
         return None
 
+    if now > last_active_at:
+        session["last_active_at"] = now
     g.current_user = row
     return row
 
@@ -87,6 +120,16 @@ def login_required(fn: Callable[..., Any]) -> Callable[..., Any]:
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         user = load_current_user()
         if user is None:
+            if was_session_expired():
+                return (
+                    jsonify(
+                        {
+                            "error": "Oturum süreniz doldu. Lütfen tekrar giriş yapın.",
+                            "session_expired": True,
+                        }
+                    ),
+                    401,
+                )
             return jsonify({"error": "Bu işlem için giriş yapmanız gerekmektedir."}), 401
         return fn(*args, **kwargs)
 
@@ -100,6 +143,16 @@ def admin_required(fn: Callable[..., Any]) -> Callable[..., Any]:
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         user = load_current_user()
         if user is None:
+            if was_session_expired():
+                return (
+                    jsonify(
+                        {
+                            "error": "Oturum süreniz doldu. Lütfen tekrar giriş yapın.",
+                            "session_expired": True,
+                        }
+                    ),
+                    401,
+                )
             return jsonify({"error": "Bu işlem için giriş yapmanız gerekmektedir."}), 401
         if user["role"] != "admin":
             return jsonify({"error": "Bu işlem için yönetici yetkisi gerekmektedir."}), 403

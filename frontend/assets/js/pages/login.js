@@ -34,7 +34,7 @@ function showStatusFromQuery(alertBox, params) {
     renderAlert(
       alertBox,
       "warning",
-      "Oturumunuz sona erdi. Devam etmek için lütfen yeniden giriş yapın."
+      "Oturum süreniz doldu. Lütfen tekrar giriş yapın."
     );
   } else if (hasNext) {
     renderAlert(alertBox, "info", "Devam etmek için lütfen hesabınızla giriş yapın.");

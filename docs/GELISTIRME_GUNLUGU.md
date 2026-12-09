@@ -512,3 +512,11 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
   - `scripts/export_qgis_maps.py` QGIS Masaüstü 3.44 / PyQGIS düzeni için eklendi; Windows Uygulama Denetimi ilkesi `qgis._core` DLL yüklemesini headless ortamda engellediği için harici bağımlılık eklemeden canlı GeoServer WMS (`EPSG:3857`, R-10 SLD, `dpi:240`) + geri alınan (`ROLLBACK`) test işlemiyle dışa aktarılan sentetik PostGIS GeoJSON katmanlarını birleştiren `scripts/export_cartographic_maps.py` geliştirildi.
   - `gis/exports/01_esentepe_calisma_alani.png` ve `gis/exports/02_ornek_mekansal_analiz_sentetik.png` (`3508×2480 px`, A4 yatay, 300 DPI) üretildi; her iki çıktı görsel olarak incelenerek başlık, koordinat gratikülü, metrik ölçek çubuğu, kuzey oku, R-10 SLD lejant, sentetik veri uyarı şeridi ve ODbL 1.0 kaynakçasının çakışmasız render edildiği doğrulandı.
 - **Son Teslim Durumu:** Aşama 8 doğrulamaları tamamlandı ve kullanıcı onayıyla yerel `git commit` işlemi gerçekleştirilerek proje sunuma ve son teslime hazır hâle getirildi.
+
+### 2026-12-09 — Oturum Zaman Aşımı ve Güvenlik Kaydı
+- **Çift Oturum Zaman Aşımı (`config.py`, `security.py`, `routes/auth.py`):**
+  - Sunucu tarafında varsayılan **30 dakika hareketsizlik** (`SESSION_IDLE_TIMEOUT_SECONDS=1800`) ve **8 saat mutlak süre** (`SESSION_ABSOLUTE_TIMEOUT_SECONDS=28800`) eklendi (`.env.example` ve `docs/API_DOKUMANTASYONU.md` güncellendi).
+  - Giriş anında oturuma `login_at` ve `last_active_at` zaman damgaları yazılır; süresi dolan veya zaman damgasız eski oturum çerezleri `load_current_user()` tarafından otomatik temizlenir, korumalı uç noktalar `401` + `session_expired: true` döndürür, aktif kullanımda `last_active_at` kayan pencere olarak yenilenir.
+- **Korumalı Sayfa Yönlendirmesi (`api.js`, `auth.js`, `shell.js`, `login.js`):**
+  - `401 session_expired` yanıtında ve sekme uzun süre sonra tekrar görünür olduğunda (`visibilitychange`) `/bildirimlerim` ve `/yonetim*` sayfalarında kullanıcı *"Oturum süreniz doldu. Lütfen tekrar giriş yapın."* mesajıyla `/giris` ekranına yönlendirilir.
+- **Doğrulama ve Kayıt Noktası:** `tests/test_session_timeout.py` (5 test) dahil **`70/70 pytest PASSED`**, `ruff check .` **0 hata**, `./scripts/check_status.sh` tüm servisler `[OK]`; UI/UX revizyonu öncesi temiz kayıt noktası oluşturuldu.

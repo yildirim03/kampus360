@@ -27,11 +27,15 @@ export async function fetchSession() {
         setCsrfToken(data.csrf_token);
       }
     } else {
-      currentSession = { authenticated: false, user: null };
+      currentSession = {
+        authenticated: false,
+        user: null,
+        session_expired: Boolean(data && data.session_expired),
+      };
       clearCsrfToken();
     }
   } catch {
-    currentSession = { authenticated: false, user: null };
+    currentSession = { authenticated: false, user: null, session_expired: false };
     clearCsrfToken();
   }
   return currentSession;

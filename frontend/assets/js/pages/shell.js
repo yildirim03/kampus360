@@ -79,10 +79,16 @@ function syncHomeHeroActions(session) {
   actionsWrap.appendChild(secondaryAction);
 }
 
+function isProtectedPathname(pathname) {
+  const path = String(pathname || "/").replace(/\/+$/, "") || "/";
+  const isAdminRoute = path === ROUTES.adminDashboard || path.startsWith(`${ROUTES.adminDashboard}/`);
+  return path === ROUTES.myIssues || isAdminRoute;
+}
+
 function enforceClientSessionGuard(session) {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const isAdminRoute = path === ROUTES.adminDashboard || path.startsWith(`${ROUTES.adminDashboard}/`);
-  const isProtectedRoute = path === ROUTES.myIssues || isAdminRoute;
+  const isProtectedRoute = isProtectedPathname(path);
 
   if (isProtectedRoute && (!session || !session.authenticated)) {
     window.location.replace(buildLoginRedirectUrl("oturum_bitti"));
@@ -95,6 +101,37 @@ function enforceClientSessionGuard(session) {
   }
 
   return true;
+}
+
+function bindSessionTimeoutListeners(session) {
+  if (!window.__kampus360SessionExpiredBound) {
+    window.__kampus360SessionExpiredBound = true;
+    window.addEventListener("kampus360:session-expired", () => {
+      if (isProtectedPathname(window.location.pathname)) {
+        window.location.replace(buildLoginRedirectUrl("oturum_bitti"));
+      }
+    });
+  }
+
+  if (
+    session &&
+    session.authenticated &&
+    isProtectedPathname(window.location.pathname) &&
+    !window.__kampus360VisibilityCheckBound
+  ) {
+    window.__kampus360VisibilityCheckBound = true;
+    let lastCheckedAt = Date.now();
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastCheckedAt < 60000) return;
+      lastCheckedAt = now;
+      const fresh = await fetchSession();
+      if (!fresh || !fresh.authenticated) {
+        window.location.replace(buildLoginRedirectUrl("oturum_bitti"));
+      }
+    });
+  }
 }
 
 export function initShell() {
@@ -127,6 +164,7 @@ export function initShell() {
     }
 
     syncHomeHeroActions(session);
+    bindSessionTimeoutListeners(session);
     initPasswordToggles();
     initMobileMapSwitch();
 
