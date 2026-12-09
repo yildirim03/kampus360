@@ -8,7 +8,15 @@ import { initShell } from "./shell.js";
 import { ApiError, apiRequest } from "../core/api.js";
 import { buildLoginRedirectUrl, getCachedSession } from "../core/auth.js";
 import { ROUTES } from "../core/constants.js";
-import { createIcon, createStatusBadge, el, formatDateTr, renderAlert } from "../components/ui.js";
+import {
+  createIcon,
+  createSkeletonRows,
+  createStatusBadge,
+  el,
+  formatDateTr,
+  renderAlert,
+  showToast,
+} from "../components/ui.js";
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 
 function formatBuildingText(building) {
@@ -21,6 +29,10 @@ async function initMyIssuesPage() {
   const session = await initShell();
   if (!session || !session.authenticated) return;
 
+  const statusTabs = document.querySelectorAll("[data-my-status-tab]");
+  const sumTotalEl = document.getElementById("my-sum-total");
+  const sumActiveEl = document.getElementById("my-sum-active");
+  const sumResolvedEl = document.getElementById("my-sum-resolved");
   const statusSelect = document.getElementById("my-issues-status");
   const countEl = document.getElementById("my-issues-count");
   const resetFilterBtn = document.getElementById("my-issues-reset-filter");
@@ -31,6 +43,7 @@ async function initMyIssuesPage() {
   const tbodyEl = document.getElementById("my-issues-tbody");
   const cardsEl = document.getElementById("my-issues-cards");
   const detailDrawerEl = document.getElementById("my-issue-detail-drawer");
+  const drawerBackdropEl = document.getElementById("my-issues-drawer-backdrop");
 
   let allMyIssues = [];
   let selectedId = null;
@@ -40,6 +53,7 @@ async function initMyIssuesPage() {
     getSession: getCachedSession,
     mode: "my-issues",
     onClose: () => {
+      if (drawerBackdropEl) drawerBackdropEl.hidden = true;
       selectedId = null;
       syncSelectedHighlight();
     },
@@ -58,15 +72,19 @@ async function initMyIssuesPage() {
         allMyIssues[idx] = { ...allMyIssues[idx], ...issue };
       }
       renderList();
-      renderAlert(alertBox, "success", `#${issue.id} numaralı bildiriminiz güncellendi.`);
+      showToast(`#${issue.id} numaralı bildiriminiz güncellendi.`, "success");
     },
     onIssueDeleted: ({ issueId }) => {
       allMyIssues = allMyIssues.filter((it) => Number(it.id) !== Number(issueId));
       selectedId = null;
       renderList();
-      renderAlert(alertBox, "success", `#${issueId} numaralı bildiriminiz kalıcı olarak silindi.`);
+      showToast(`#${issueId} numaralı bildiriminiz kalıcı olarak silindi.`, "success");
     },
   });
+
+  if (drawerBackdropEl) {
+    drawerBackdropEl.addEventListener("click", () => detailPanel.close());
+  }
 
   const syncSelectedHighlight = () => {
     const idStr = selectedId === null ? "" : String(selectedId);
@@ -85,10 +103,36 @@ async function initMyIssuesPage() {
   const openDetail = (issueId, triggerEl) => {
     selectedId = Number(issueId);
     syncSelectedHighlight();
+    if (drawerBackdropEl) drawerBackdropEl.hidden = false;
     detailPanel.open(selectedId, { triggerEl });
   };
 
+  const syncSummaryStrip = () => {
+    const total = allMyIssues.length;
+    let active = 0;
+    let resolved = 0;
+    allMyIssues.forEach((it) => {
+      if (it.status === "resolved") resolved += 1;
+      else if (["open", "in_review", "planned"].includes(it.status)) active += 1;
+    });
+    if (sumTotalEl) sumTotalEl.textContent = String(total);
+    if (sumActiveEl) sumActiveEl.textContent = String(active);
+    if (sumResolvedEl) sumResolvedEl.textContent = String(resolved);
+  };
+
+  const syncStatusTabs = () => {
+    const cur = statusSelect ? statusSelect.value : "";
+    statusTabs.forEach((tab) => {
+      const val = tab.getAttribute("data-my-status-tab") || "";
+      const active = val === cur;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+  };
+
   const renderList = () => {
+    syncSummaryStrip();
+    syncStatusTabs();
     const statusFilter = statusSelect ? statusSelect.value : "";
     const filtered = statusFilter
       ? allMyIssues.filter((it) => it.status === statusFilter)
@@ -266,10 +310,14 @@ async function initMyIssuesPage() {
 
   const loadMyIssues = async () => {
     renderAlert(alertBox, "info", "");
-    if (loadingEl) loadingEl.hidden = false;
+    if (loadingEl) loadingEl.hidden = true;
     if (emptyEl) emptyEl.hidden = true;
-    if (tableWrapEl) tableWrapEl.hidden = true;
     if (cardsEl) cardsEl.hidden = true;
+    if (tableWrapEl && tbodyEl) {
+      tableWrapEl.hidden = false;
+      tbodyEl.textContent = "";
+      tbodyEl.append(...createSkeletonRows(4, 7));
+    }
 
     try {
       const data = await apiRequest("/api/issues/mine");
@@ -301,6 +349,15 @@ async function initMyIssuesPage() {
       }
     }
   };
+
+  statusTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      if (statusSelect) {
+        statusSelect.value = tab.getAttribute("data-my-status-tab") || "";
+      }
+      renderList();
+    });
+  });
 
   if (statusSelect) {
     statusSelect.addEventListener("change", renderList);

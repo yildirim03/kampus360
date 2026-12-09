@@ -7,7 +7,14 @@
 import { initShell } from "./shell.js";
 import { apiRequest } from "../core/api.js";
 import { getCachedSession } from "../core/auth.js";
-import { createIcon, createStatusBadge, el, formatDateTr, renderAlert } from "../components/ui.js";
+import {
+  createIcon,
+  createStatusBadge,
+  el,
+  formatDateTr,
+  renderAlert,
+  showToast,
+} from "../components/ui.js";
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 import { fetchCampusConfig } from "../map/campus-config.js";
 import { createCampusMap } from "../map/campus-map.js";
@@ -259,7 +266,9 @@ async function initAdminAnalysisPage() {
   const syntheticToggleBtn = document.getElementById("admin-synthetic-toggle");
   const syntheticLabelEl = document.getElementById("admin-synthetic-label");
   const syntheticBannerEl = document.getElementById("admin-synthetic-banner");
-  const scopeTagEl = document.getElementById("analysis-scope-tag");
+  const workspaceEl = document.getElementById("analysis-workspace");
+  const panelToggleBtn = document.getElementById("analysis-panel-toggle");
+  const panelExpandBtn = document.getElementById("analysis-panel-expand");
 
   const radioInputs = document.querySelectorAll('input[name="analysis"]');
   const descEl = document.getElementById("analysis-description");
@@ -346,17 +355,30 @@ async function initAdminAnalysisPage() {
     }
     if (syntheticLabelEl) {
       syntheticLabelEl.textContent = state.includeSynthetic
-        ? "Sentetik test verisi: Açık (Gerçek + Test)"
-        : "Sentetik test verisi: Kapalı";
+        ? "Kapsam: Gerçek + Test"
+        : "Kapsam: Gerçek";
     }
     if (syntheticBannerEl) {
       syntheticBannerEl.hidden = !state.includeSynthetic;
     }
-    if (scopeTagEl) {
-      scopeTagEl.textContent = state.includeSynthetic ? "Gerçek + Test" : "Yalnızca gerçek";
-      scopeTagEl.classList.toggle("is-synthetic", state.includeSynthetic);
-    }
   };
+
+  const setPanelCollapsed = (collapsed) => {
+    if (!workspaceEl) return;
+    workspaceEl.classList.toggle("is-panel-collapsed", collapsed);
+    if (panelToggleBtn) panelToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+    if (panelExpandBtn) panelExpandBtn.hidden = !collapsed;
+    requestAnimationFrame(() => {
+      if (campusMap) campusMap.updateSize();
+    });
+  };
+
+  if (panelToggleBtn) {
+    panelToggleBtn.addEventListener("click", () => setPanelCollapsed(true));
+  }
+  if (panelExpandBtn) {
+    panelExpandBtn.addEventListener("click", () => setPanelCollapsed(false));
+  }
 
   const syncBuildingsReferenceVisibility = () => {
     if (!campusMap) return;
@@ -1435,6 +1457,7 @@ async function initAdminAnalysisPage() {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      showToast("Analiz GeoJSON dosyası indirildi.", "success");
     });
   }
 
@@ -1451,6 +1474,7 @@ async function initAdminAnalysisPage() {
       }
     },
     onStatusUpdated: () => {
+      showToast("Bildirim durumu güncellendi.", "success");
       runActiveAnalysis();
     },
   });

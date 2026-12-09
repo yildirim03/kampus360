@@ -79,3 +79,89 @@ export function renderAlert(container, variant, message) {
   );
   container.appendChild(box);
 }
+
+export function showToast(message, variant = "info", options = {}) {
+  if (typeof document === "undefined" || !message) return null;
+  let stack = document.getElementById("k360-toast-stack");
+  if (!stack) {
+    stack = el("div", {
+      id: "k360-toast-stack",
+      className: "toast-stack",
+      "aria-live": "polite",
+    });
+    document.body.appendChild(stack);
+  }
+
+  while (stack.children.length >= 4) {
+    stack.removeChild(stack.firstChild);
+  }
+
+  const iconName =
+    variant === "danger" ? "circle-x" : variant === "success" ? "circle-check" : "info";
+  const duration = Number.isFinite(Number(options.duration)) ? Number(options.duration) : 4000;
+  let removed = false;
+
+  const dismiss = () => {
+    if (removed) return;
+    removed = true;
+    toast.remove();
+  };
+
+  const closeBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "toast-close",
+      "aria-label": "Bildirimi kapat",
+      onClick: dismiss,
+    },
+    [createIcon("x", "icon icon-sm")]
+  );
+
+  const toast = el(
+    "div",
+    {
+      className: `toast-item toast-item--${variant}`,
+      role: variant === "danger" ? "alert" : "status",
+    },
+    [createIcon(iconName, "icon icon-sm"), el("span", { className: "toast-msg", text: message }), closeBtn]
+  );
+
+  stack.appendChild(toast);
+  if (duration > 0) {
+    window.setTimeout(dismiss, duration);
+  }
+  return toast;
+}
+
+export function createSkeletonRows(rowCount = 4, colCount = 6) {
+  const rows = [];
+  for (let r = 0; r < rowCount; r += 1) {
+    const cells = [];
+    for (let c = 0; c < colCount; c += 1) {
+      const widthPct = c === 0 ? "78%" : c === colCount - 1 ? "48px" : "62%";
+      cells.push(
+        el("td", {}, [el("span", { className: "skeleton-line", style: `width: ${widthPct};` })])
+      );
+    }
+    rows.push(el("tr", { className: "skeleton-row", "aria-hidden": "true" }, cells));
+  }
+  return rows;
+}
+
+export function createSkeletonCards(count = 3) {
+  const cards = [];
+  for (let i = 0; i < count; i += 1) {
+    cards.push(
+      el("div", { className: "skeleton-card", "aria-hidden": "true" }, [
+        el("div", { className: "skeleton-card-head" }, [
+          el("span", { className: "skeleton-line", style: "width: 38%; height: 11px;" }),
+          el("span", { className: "skeleton-line", style: "width: 64px; height: 18px;" }),
+        ]),
+        el("span", { className: "skeleton-line", style: "width: 82%; height: 14px;" }),
+        el("span", { className: "skeleton-line", style: "width: 54%; height: 11px;" }),
+      ])
+    );
+  }
+  return cards;
+}

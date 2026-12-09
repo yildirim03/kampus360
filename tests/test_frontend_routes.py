@@ -481,13 +481,16 @@ def test_stage632_report_form_markup_and_metric_circle_invariants(client: FlaskC
     """Sorun bildirme formu etkin olmalı; 30 m çember jeodezik Polygon.circular ile çizilmelidir."""
     map_html = client.get("/harita").get_data(as_text=True)
     for marker in (
-        'id="sidebar-report-btn" class="btn btn-primary btn-sm"',
+        'id="btn-sidebar-collapse"',
+        'id="btn-map-locate"',
         'id="sidebar-report-view"',
         'id="issue-report-form"',
         'id="report-category"',
+        'id="report-category-chips"',
         'id="report-title"',
         'id="report-description"',
         'id="report-photo"',
+        'id="report-photo-dropzone"',
         'id="map-pick-banner"',
         'id="report-discard-confirm"',
         'id="report-result-box"',
@@ -830,7 +833,8 @@ def test_stage633_map_and_my_issues_markup_no_stage_placeholders(
     assert 'id="my-issues-status"' in my_html
     assert 'id="my-issues-status" disabled' not in my_html
     assert 'id="my-issue-detail-drawer"' in my_html
-    assert "/harita?bildir=1" in my_html
+    assert 'id="my-status-tabs"' in my_html
+    assert 'id="my-sum-total"' in my_html
     assert "Aşama 6.3" not in my_html
     assert "/api/issues/mine" not in my_html
 
@@ -1319,7 +1323,7 @@ def test_stage653_admin_priority_markup_dashboard_and_deterministic_api(
         'id="prio-kpi-medium"',
         'id="prio-kpi-low"',
         'id="priority-formula-details"',
-        'id="prio-f-level"',
+        'id="prio-filter-toggle-btn"',
         'id="prio-f-category"',
         'id="prio-f-status"',
         'id="prio-f-building"',

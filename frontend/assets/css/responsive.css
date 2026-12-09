@@ -493,4 +493,27 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .kpi-grid--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ops-controls-bar,
+  .ops-controls-right {
+    width: 100%;
+  }
+
+  .toolbar-search-wrap {
+    width: 100%;
+  }
+
+  .map-sidebar-expand-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .kpi-grid--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

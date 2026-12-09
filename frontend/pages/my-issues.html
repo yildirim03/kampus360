@@ -20,18 +20,27 @@
         <div>
           <h1>Bildirimlerim</h1>
           <p class="text-sm text-muted" style="margin:0;">
-            Oluşturduğunuz kampüs sorun bildirimlerini, durum geçmişlerini ve güncel aşamalarını buradan takip edebilirsiniz.
+            Oluşturduğunuz kampüs sorun bildirimlerini ve güncel çözüm aşamalarını buradan takip edebilirsiniz.
           </p>
         </div>
-        <a class="btn btn-primary" href="/harita?bildir=1">
-          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
-          <span>Yeni Sorun Bildir</span>
-        </a>
+        <div class="my-summary-strip" aria-label="Kişisel bildirim özeti">
+          <span class="my-summary-pill">Toplam <span id="my-sum-total" class="my-summary-val">—</span></span>
+          <span class="my-summary-pill">Devam Eden <span id="my-sum-active" class="my-summary-val">—</span></span>
+          <span class="my-summary-pill">Çözüldü <span id="my-sum-resolved" class="my-summary-val">—</span></span>
+        </div>
       </div>
 
-      <div class="filter-bar my-issues-filter-bar">
-        <div class="form-group" style="max-width: 240px;">
-          <label class="form-label" for="my-issues-status">Durum filtresi</label>
+      <div class="ops-controls-bar">
+        <div class="status-tabs" id="my-status-tabs" role="tablist" aria-label="Kişisel durum filtresi">
+          <button type="button" class="status-tab is-active" role="tab" data-my-status-tab="" aria-selected="true">Tümü</button>
+          <button type="button" class="status-tab" role="tab" data-my-status-tab="open" aria-selected="false">Yeni</button>
+          <button type="button" class="status-tab" role="tab" data-my-status-tab="in_review" aria-selected="false">İnceleniyor</button>
+          <button type="button" class="status-tab" role="tab" data-my-status-tab="planned" aria-selected="false">Planlandı</button>
+          <button type="button" class="status-tab" role="tab" data-my-status-tab="resolved" aria-selected="false">Çözüldü</button>
+          <button type="button" class="status-tab" role="tab" data-my-status-tab="rejected" aria-selected="false">Reddedildi</button>
+        </div>
+        <div class="sr-only">
+          <label for="my-issues-status">Durum filtresi</label>
           <select class="form-select" id="my-issues-status">
             <option value="">Tümü</option>
             <option value="open">Yeni</option>
@@ -49,41 +58,39 @@
 
       <div id="my-issues-alert" aria-live="polite" style="margin-bottom: var(--space-4);"></div>
 
-      <div class="my-issues-layout">
-        <section class="my-issues-main" aria-label="Kişisel bildirim listesi">
-          <div id="my-issues-loading" class="list-state-box" role="status">
-            <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
-            <span>Bildirimleriniz yükleniyor...</span>
-          </div>
+      <section class="my-issues-main" aria-label="Kişisel bildirim listesi">
+        <div id="my-issues-loading" class="list-state-box" role="status" hidden>
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
+          <span>Bildirimleriniz yükleniyor...</span>
+        </div>
 
-          <div id="my-issues-empty" hidden></div>
+        <div id="my-issues-empty" hidden></div>
 
-          <div id="my-issues-table-wrap" class="table-wrap my-issues-table-wrap" hidden>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Bildirim</th>
-                  <th>Kategori</th>
-                  <th>Durum</th>
-                  <th>Bina / Konum</th>
-                  <th>Destek</th>
-                  <th>Tarih</th>
-                  <th>İşlemler</th>
-                </tr>
-              </thead>
-              <tbody id="my-issues-tbody"></tbody>
-            </table>
-          </div>
+        <div id="my-issues-table-wrap" class="table-wrap my-issues-table-wrap" hidden>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Bildirim</th>
+                <th>Kategori</th>
+                <th>Durum</th>
+                <th>Bina / Konum</th>
+                <th>Destek</th>
+                <th>Tarih</th>
+                <th>İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="my-issues-tbody"></tbody>
+          </table>
+        </div>
 
-          <div id="my-issues-cards" class="my-issues-cards" hidden></div>
-        </section>
-
-        <aside id="my-issue-detail-drawer" class="detail-drawer detail-drawer--inline" aria-label="Bildirim ayrıntıları" hidden></aside>
-      </div>
+        <div id="my-issues-cards" class="my-issues-cards" hidden></div>
+      </section>
     </main>
 
     <div id="site-footer-mount"></div>
   </div>
+  <div id="my-issues-drawer-backdrop" class="admin-drawer-backdrop" hidden></div>
+  <aside id="my-issue-detail-drawer" class="detail-drawer detail-drawer--overlay" aria-label="Bildirim ayrıntıları" hidden></aside>
   <script type="module" src="/assets/js/pages/my-issues.js"></script>
 </body>
 </html>

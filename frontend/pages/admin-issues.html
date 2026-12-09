@@ -33,22 +33,81 @@
             title="Sentetik test kayıtlarını listeye dahil et veya gizle"
           >
             <span class="scope-toggle-dot" aria-hidden="true"></span>
-            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+            <span id="admin-synthetic-label">Kapsam: Gerçek</span>
           </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
       <main id="main-content" class="admin-content">
-        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-4);">
+        <div id="admin-synthetic-banner" class="synthetic-strip" role="status" hidden>
           <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
           <span>
-            Sentetik test kayıtları bu listeye dahil edildi. Test kayıtları "Test Verisi" rozetiyle işaretlenir; öğrenci haritasının varsayılan kapsamı değişmez.
+            Sentetik test kayıtları bu listeye dahil edildi (öğrenci haritasının varsayılan kapsamı değişmez).
           </span>
         </div>
 
-        <form id="admin-issues-filters" class="filter-bar" aria-label="Bildirim filtreleri" novalidate>
-          <div class="form-group">
+        <div class="ops-controls-bar">
+          <div class="status-tabs" id="adm-status-tabs" role="tablist" aria-label="Hızlı durum filtresi">
+            <button type="button" class="status-tab is-active" role="tab" data-status-tab="" aria-selected="true">Tümü</button>
+            <button type="button" class="status-tab" role="tab" data-status-tab="open" aria-selected="false">Yeni</button>
+            <button type="button" class="status-tab" role="tab" data-status-tab="in_review" aria-selected="false">İnceleniyor</button>
+            <button type="button" class="status-tab" role="tab" data-status-tab="planned" aria-selected="false">Planlandı</button>
+            <button type="button" class="status-tab" role="tab" data-status-tab="resolved" aria-selected="false">Çözüldü</button>
+            <button type="button" class="status-tab" role="tab" data-status-tab="rejected" aria-selected="false">Reddedildi</button>
+          </div>
+
+          <div class="ops-controls-right">
+            <div class="toolbar-search-wrap">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-search"></use></svg>
+              <input
+                class="form-control toolbar-search-input"
+                id="adm-f-search"
+                type="search"
+                placeholder="Başlık veya #kimlik ara..."
+                aria-label="Başlık veya kimlik numarası ile ara"
+                autocomplete="off"
+              >
+            </div>
+            <button
+              type="button"
+              id="adm-filter-toggle-btn"
+              class="btn btn-secondary btn-sm filter-toggle-btn"
+              aria-expanded="false"
+              aria-controls="admin-issues-filters"
+            >
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-sliders-horizontal"></use></svg>
+              <span>Filtreler</span>
+              <span id="adm-filter-count" class="filter-count-badge" hidden>0</span>
+            </button>
+            <div class="export-dropdown" id="adm-export-dropdown">
+              <button
+                type="button"
+                id="adm-export-menu-btn"
+                class="btn btn-secondary btn-sm"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
+                <span>Dışa Aktar</span>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chevron-down"></use></svg>
+              </button>
+              <div id="adm-export-menu" class="export-dropdown-menu" role="menu" hidden>
+                <button type="button" id="adm-export-csv" class="export-dropdown-item" role="menuitem">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
+                  <span>CSV İndir (Excel)</span>
+                </button>
+                <button type="button" id="adm-export-geojson" class="export-dropdown-item" role="menuitem">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
+                  <span>GeoJSON İndir (QGIS)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <form id="admin-issues-filters" class="filter-bar collapsible-filter-panel" aria-label="Bildirim filtreleri" novalidate hidden>
+          <div class="form-group sr-only">
             <label class="form-label" for="adm-f-status">Durum</label>
             <select class="form-select" id="adm-f-status" name="status">
               <option value="">Tümü</option>
@@ -95,64 +154,48 @@
           <p id="admin-issues-scope" class="text-sm text-muted" style="margin: 0;" aria-live="polite">
             Bildirimler yükleniyor...
           </p>
-          <div class="admin-toolbar-right">
-            <div class="admin-export-actions" role="group" aria-label="Bildirim listesini dışa aktar">
-              <button type="button" id="adm-export-csv" class="btn btn-secondary btn-sm">
-                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
-                <span>CSV İndir</span>
-              </button>
-              <button type="button" id="adm-export-geojson" class="btn btn-secondary btn-sm">
-                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-download"></use></svg>
-                <span>GeoJSON İndir</span>
-              </button>
-            </div>
-            <div id="admin-issues-pagination" class="admin-pagination" hidden>
-              <button type="button" id="admin-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
-              <span id="admin-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
-              <button type="button" id="admin-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
-            </div>
+          <div id="admin-issues-pagination" class="admin-pagination" hidden>
+            <button type="button" id="admin-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+            <span id="admin-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
+            <button type="button" id="admin-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
           </div>
         </div>
 
-        <div class="my-issues-layout">
-          <div class="my-issues-main">
-            <div id="admin-issues-state" class="list-state-box" role="status">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
-              <span>Kayıtlı bildirimler yükleniyor...</span>
-            </div>
-
-            <div id="admin-issues-table-wrap" class="table-wrap admin-issues-table-wrap" hidden>
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Bildirim</th>
-                    <th>Kategori</th>
-                    <th>Durum</th>
-                    <th>Bina / Konum</th>
-                    <th>Destek</th>
-                    <th>Tarih</th>
-                    <th>İşlem</th>
-                  </tr>
-                </thead>
-                <tbody id="admin-issues-tbody"></tbody>
-              </table>
-            </div>
-
-            <div id="admin-issues-cards" class="admin-mobile-cards" hidden></div>
-          </div>
-
-          <aside
-            id="admin-issues-detail-drawer"
-            class="detail-drawer detail-drawer--inline"
-            aria-label="Bildirim detayı ve durum güncelleme"
-            hidden
-          ></aside>
+        <div id="admin-issues-state" class="list-state-box" role="status" hidden>
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
+          <span>Kayıtlı bildirimler yükleniyor...</span>
         </div>
+
+        <div id="admin-issues-table-wrap" class="table-wrap admin-issues-table-wrap" hidden>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Bildirim</th>
+                <th>Kategori</th>
+                <th>Durum</th>
+                <th>Bina / Konum</th>
+                <th>Destek</th>
+                <th>Tarih</th>
+                <th>İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="admin-issues-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="admin-issues-cards" class="admin-mobile-cards" hidden></div>
       </main>
 
       <div id="site-footer-mount"></div>
     </div>
   </div>
+  <div id="admin-issues-drawer-backdrop" class="admin-drawer-backdrop" hidden></div>
+  <aside
+    id="admin-issues-detail-drawer"
+    class="detail-drawer detail-drawer--overlay"
+    aria-label="Bildirim detayı ve durum güncelleme"
+    hidden
+  ></aside>
   <script type="module" src="/assets/js/pages/admin-issues.js"></script>
 </body>
 </html>

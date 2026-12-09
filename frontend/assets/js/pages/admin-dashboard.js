@@ -9,7 +9,15 @@ import { initShell } from "./shell.js";
 import { apiRequest } from "../core/api.js";
 import { getCachedSession } from "../core/auth.js";
 import { ROUTES } from "../core/constants.js";
-import { createIcon, createStatusBadge, el, formatDateTr, renderAlert } from "../components/ui.js";
+import {
+  createIcon,
+  createSkeletonRows,
+  createStatusBadge,
+  el,
+  formatDateTr,
+  renderAlert,
+  showToast,
+} from "../components/ui.js";
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 import { fetchCampusConfig } from "../map/campus-config.js";
 import { createCampusMap } from "../map/campus-map.js";
@@ -84,7 +92,9 @@ async function initAdminDashboard() {
 
   const kpiEls = {
     total: document.getElementById("kpi-total"),
+    resolutionRate: document.getElementById("kpi-resolution-rate"),
     open: document.getElementById("kpi-open"),
+    inProgress: document.getElementById("kpi-in-progress"),
     in_review: document.getElementById("kpi-in-review"),
     planned: document.getElementById("kpi-planned"),
     resolved: document.getElementById("kpi-resolved"),
@@ -93,6 +103,10 @@ async function initAdminDashboard() {
   const kpiLinks = document.querySelectorAll("[data-kpi-status]");
   const manageAllLink = document.getElementById("dash-manage-all-link");
   const priorityAllLink = document.getElementById("dash-priority-all-link");
+  const tabPriorityBtn = document.getElementById("dash-tab-priority");
+  const tabRecentBtn = document.getElementById("dash-tab-recent");
+  const panelPriorityEl = document.getElementById("dash-panel-priority");
+  const panelRecentEl = document.getElementById("dash-panel-recent");
 
   const priorityScopeEl = document.getElementById("dash-priority-scope");
   const priorityTableWrapEl = document.getElementById("dash-priority-table-wrap");
@@ -175,19 +189,44 @@ async function initAdminDashboard() {
     }
     if (syntheticLabelEl) {
       syntheticLabelEl.textContent = includeSynthetic
-        ? "Sentetik test verisi: Açık (Gerçek + Test)"
-        : "Sentetik test verisi: Kapalı";
+        ? "Kapsam: Gerçek + Test"
+        : "Kapsam: Gerçek";
     }
     if (syntheticBannerEl) {
       syntheticBannerEl.hidden = !includeSynthetic;
     }
     if (syntheticBannerTextEl && includeSynthetic && syntheticTotalInDb !== null) {
       syntheticBannerTextEl.textContent =
-        `Sentetik test kayıtları bu ekrana dahil edildi (veritabanında ${syntheticTotalInDb} sentetik kayıt bulunur). ` +
-        "Gösterilen sayılar gerçek ve sentetik kayıtların toplamıdır; öğrenci haritası varsayılan olarak yalnızca gerçek kayıtları gösterir.";
+        `Sentetik test kayıtları bu ekrana dahil edildi (${syntheticTotalInDb} test kaydı); ` +
+        "öğrenci haritası varsayılan olarak yalnızca gerçek kayıtları gösterir.";
     }
     syncScopeLinks();
   };
+
+  const setActiveOpsTab = (tabName) => {
+    const showPriority = tabName !== "recent";
+    if (tabPriorityBtn) {
+      tabPriorityBtn.classList.toggle("is-active", showPriority);
+      tabPriorityBtn.setAttribute("aria-selected", String(showPriority));
+    }
+    if (tabRecentBtn) {
+      tabRecentBtn.classList.toggle("is-active", !showPriority);
+      tabRecentBtn.setAttribute("aria-selected", String(!showPriority));
+    }
+    if (panelPriorityEl) panelPriorityEl.hidden = !showPriority;
+    if (panelRecentEl) panelRecentEl.hidden = showPriority;
+    if (priorityScopeEl) priorityScopeEl.hidden = !showPriority;
+    if (recentScopeEl) recentScopeEl.hidden = showPriority;
+    if (priorityAllLink) priorityAllLink.hidden = !showPriority;
+    if (manageAllLink) manageAllLink.hidden = showPriority;
+  };
+
+  if (tabPriorityBtn) {
+    tabPriorityBtn.addEventListener("click", () => setActiveOpsTab("priority"));
+  }
+  if (tabRecentBtn) {
+    tabRecentBtn.addEventListener("click", () => setActiveOpsTab("recent"));
+  }
 
   const openDetail = (issueId, { focusMap = false, triggerEl = null } = {}) => {
     const id = Number(issueId);
@@ -203,12 +242,22 @@ async function initAdminDashboard() {
 
   const renderKpis = (summary) => {
     const safe = summary || {};
-    if (kpiEls.total) kpiEls.total.textContent = String(Number(safe.total) || 0);
-    if (kpiEls.open) kpiEls.open.textContent = String(Number(safe.open_count) || 0);
-    if (kpiEls.in_review) kpiEls.in_review.textContent = String(Number(safe.in_review_count) || 0);
-    if (kpiEls.planned) kpiEls.planned.textContent = String(Number(safe.planned_count) || 0);
-    if (kpiEls.resolved) kpiEls.resolved.textContent = String(Number(safe.resolved_count) || 0);
-    if (kpiEls.rejected) kpiEls.rejected.textContent = String(Number(safe.rejected_count) || 0);
+    const total = Number(safe.total) || 0;
+    const open = Number(safe.open_count) || 0;
+    const inReview = Number(safe.in_review_count) || 0;
+    const planned = Number(safe.planned_count) || 0;
+    const resolved = Number(safe.resolved_count) || 0;
+    const rejected = Number(safe.rejected_count) || 0;
+    const rate = total > 0 ? `%${Math.round((resolved / total) * 100)}` : "%0";
+
+    if (kpiEls.total) kpiEls.total.textContent = String(total);
+    if (kpiEls.resolutionRate) kpiEls.resolutionRate.textContent = rate;
+    if (kpiEls.open) kpiEls.open.textContent = String(open);
+    if (kpiEls.inProgress) kpiEls.inProgress.textContent = String(inReview + planned);
+    if (kpiEls.in_review) kpiEls.in_review.textContent = String(inReview);
+    if (kpiEls.planned) kpiEls.planned.textContent = String(planned);
+    if (kpiEls.resolved) kpiEls.resolved.textContent = String(resolved);
+    if (kpiEls.rejected) kpiEls.rejected.textContent = String(rejected);
   };
 
   const renderCategoryChart = (byCategory, totalCount) => {
@@ -597,6 +646,14 @@ async function initAdminDashboard() {
 
     renderAlert(alertEl, "info", "");
     syncSyntheticUi();
+    if (priorityTbodyEl) {
+      priorityTbodyEl.textContent = "";
+      priorityTbodyEl.append(...createSkeletonRows(4, 7));
+    }
+    if (recentTbodyEl) {
+      recentTbodyEl.textContent = "";
+      recentTbodyEl.append(...createSkeletonRows(4, 7));
+    }
 
     const synthParam = includeSynthetic ? "true" : "false";
     try {
@@ -681,6 +738,7 @@ async function initAdminDashboard() {
       }
     },
     onStatusUpdated: () => {
+      showToast("Bildirim durumu güncellendi.", "success");
       loadDashboardData();
     },
   });

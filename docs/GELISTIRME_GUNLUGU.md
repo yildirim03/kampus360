@@ -520,3 +520,18 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - **Korumalı Sayfa Yönlendirmesi (`api.js`, `auth.js`, `shell.js`, `login.js`):**
   - `401 session_expired` yanıtında ve sekme uzun süre sonra tekrar görünür olduğunda (`visibilitychange`) `/bildirimlerim` ve `/yonetim*` sayfalarında kullanıcı *"Oturum süreniz doldu. Lütfen tekrar giriş yapın."* mesajıyla `/giris` ekranına yönlendirilir.
 - **Doğrulama ve Kayıt Noktası:** `tests/test_session_timeout.py` (5 test) dahil **`70/70 pytest PASSED`**, `ruff check .` **0 hata**, `./scripts/check_status.sh` tüm servisler `[OK]`; UI/UX revizyonu öncesi temiz kayıt noktası oluşturuldu.
+
+### 2026-12-09 — Arayüz (UI/UX) Sadeleştirme ve Modernizasyon Revizyonu (Paket 1–3)
+- **Ortak Kabuk, Görsel Hiyerarşi ve Geri Bildirim (Paket 1 + 3):**
+  - `frontend/assets/icons/sprite.svg` içine `icon-chevron-down` ve `icon-navigation` simgeleri eklendi; `frontend/assets/js/components/ui.js` içine `showToast()`, `createSkeletonRows()` ve `createSkeletonCards()` yardımcıları eklendi.
+  - `frontend/assets/js/components/nav.js` üzerinden üst çubuktaki tekrarlayan hızlı çıkış butonu ve yönetici açılır menüsündeki yineleyen sayfa bağlantıları sadeleştirildi.
+  - `tokens.css`, `components.css`, `layout.css`, `map.css` ve `responsive.css` dosyalarında sakin arayüz (quiet chrome), `tabular-nums`, toast bildirim yığını, iskelet yükleme animasyonları, katlanabilir kontrol panelleri ve overlay detay çekmecesi stilleri eklendi.
+- **Yönetici Paneli Sadeleştirmesi (Paket 1):**
+  - `/yonetim` (`admin-dashboard.html` / `admin-dashboard.js`): 4 odaklı KPI kartı ve çözüm oranı göstergesi, kompakt kapsam şeridi (`Gerçek` / `Gerçek + Test`) ve sekmeli `Öncelikli İlk 5 / Son Bildirimler` kartı düzenlendi.
+  - `/yonetim/bildirimler` (`admin-issues.html` / `admin-issues.js`): hızlı durum sekmeleri, başlık/`#id` araması, katlanabilir ikincil filtre paneli, tek `Dışa Aktar ▾` açılır menüsü (CSV + GeoJSON) ve overlay detay çekmecesi eklendi.
+  - `/yonetim/analiz` (`admin-analysis.html` / `admin-analysis.js`): 2 sütunlu analiz kartı seçicisi, varsayılan kapalı bilgi detayı ve haritayı `updateSize()` ile güncelleyen katlanabilir sol kontrol paneli eklendi.
+  - `/yonetim/oncelik` (`admin-priority.html` / `admin-priority.js`): zorunlu akademik uyarıyı koruyan tek satırlık uyarı şeridi, katlanabilir ikincil filtreler ve birleşik `Öncelik Skoru` hücreli 7 sütunlu tablo uygulandı.
+- **Öğrenci / Genel Kullanıcı Deneyimi (Paket 2):**
+  - `/harita` (`map.html`, `map.js`, `issue-report.js`): ince altbilgi (`page-map`), tek üst çubuk birincil `+ Sorun Bildir` CTA'sı, daraltılabilir yan panel, arama + hızlı durum çipleri + katlanabilir ikincil filtreler, 2 sütunlu kategori çipleri, sürükle-bırak fotoğraf yükleme alanı ve Geolocation tabanlı `Konumuma Git` butonu eklendi.
+  - `/bildirimlerim` (`my-issues.html` / `my-issues.js`) ve `/` (`home.html`): özet istatistik şeridi, yatay durum sekmeleri, overlay çekmece ve birleştirilmiş harita önizleme alt şeridi eklendi.
+- **Doğrulama:** `tests/test_ui_redesign.py` (3 regresyon testi) ve güncellenen `tests/test_frontend_routes.py` dahil **`73/73 pytest PASSED`**, `ruff check .` **0 hata**; backend API uç noktaları ve veritabanı şeması değiştirilmedi.

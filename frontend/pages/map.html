@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/assets/css/map.css">
   <link rel="stylesheet" href="/assets/css/responsive.css">
 </head>
-<body>
+<body class="page-map">
   <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
   <div class="app-shell">
     <div id="student-topbar-mount"></div>
@@ -33,14 +33,51 @@
         <!-- Canlı Bildirim Listesi Görünümü -->
         <div id="sidebar-list-view" class="sidebar-pane">
           <div class="map-sidebar-header">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-2);">
+            <div class="map-sidebar-head-row">
               <h1 style="font-size: var(--text-md); margin:0;">Kampüs Bildirimleri</h1>
-              <button type="button" id="sidebar-report-btn" class="btn btn-primary btn-sm">
-                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-plus"></use></svg>
-                <span>Sorun Bildir</span>
+              <button
+                type="button"
+                id="btn-sidebar-collapse"
+                class="panel-collapse-btn"
+                title="Listeyi daralt"
+                aria-label="Bildirim listesini daralt"
+                aria-expanded="true"
+              >
+                <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chevron-left"></use></svg>
               </button>
             </div>
-            <div class="map-sidebar-filters">
+            <div class="map-sidebar-quickbar">
+              <div class="map-sidebar-search-row">
+                <div class="toolbar-search-wrap">
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-search"></use></svg>
+                  <input
+                    class="form-control toolbar-search-input"
+                    id="map-filter-search"
+                    type="search"
+                    placeholder="Başlık veya bina ara..."
+                    aria-label="Bildirim başlığı veya bina adı ara"
+                    autocomplete="off"
+                  >
+                </div>
+                <button
+                  type="button"
+                  id="map-filter-toggle-btn"
+                  class="btn btn-secondary btn-sm filter-toggle-btn"
+                  aria-expanded="false"
+                  aria-controls="map-filters-panel"
+                >
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-sliders-horizontal"></use></svg>
+                  <span>Filtreler</span>
+                  <span id="map-filter-count" class="filter-count-badge" hidden>0</span>
+                </button>
+              </div>
+              <div class="map-quick-chips" role="tablist" aria-label="Hızlı durum filtresi">
+                <button type="button" class="status-tab is-active" role="tab" data-map-quick-status="" aria-selected="true">Tümü</button>
+                <button type="button" class="status-tab" role="tab" data-map-quick-status="open" aria-selected="false">Yeni</button>
+                <button type="button" class="status-tab" role="tab" data-map-quick-status="resolved" aria-selected="false">Çözüldü</button>
+              </div>
+            </div>
+            <div id="map-filters-panel" class="map-sidebar-filters" hidden>
               <div class="map-filter-field">
                 <label for="map-filter-category">Kategori</label>
                 <select class="form-select" id="map-filter-category">
@@ -117,7 +154,8 @@
 
               <div class="form-group">
                 <label class="form-label" for="report-category">2. Kategori <span class="form-required" aria-hidden="true">*</span></label>
-                <select class="form-select" id="report-category" name="category_code" aria-describedby="report-category-error" required>
+                <div id="report-category-chips" class="category-chip-grid" role="radiogroup" aria-label="Sorun kategorisi seçimi"></div>
+                <select class="form-select sr-only" id="report-category" name="category_code" aria-describedby="report-category-error" required>
                   <option value="">Kategoriler yükleniyor...</option>
                 </select>
                 <span class="form-error" id="report-category-error" role="alert" hidden></span>
@@ -145,8 +183,12 @@
 
               <div class="form-group">
                 <label class="form-label" for="report-photo">5. Fotoğraf <span class="form-help">(İsteğe bağlı)</span></label>
-                <input class="form-control report-file-input" id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="report-photo-help report-photo-error">
-                <span class="form-help" id="report-photo-help">JPEG, PNG veya WEBP · En fazla 5 MB. Fotoğraf konum/cihaz bilgileri sunucuda otomatik temizlenir.</span>
+                <div id="report-photo-dropzone" class="photo-dropzone">
+                  <svg class="icon" aria-hidden="true" style="color: var(--color-primary);"><use href="/assets/icons/sprite.svg#icon-image"></use></svg>
+                  <span class="photo-dropzone-title">Fotoğrafı buraya sürükleyin veya seçin</span>
+                  <span class="photo-dropzone-sub" id="report-photo-help">JPEG, PNG, WEBP · en fazla 5 MB (EXIF temizlenir)</span>
+                  <input class="photo-dropzone-input" id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="report-photo-help report-photo-error">
+                </div>
                 <span class="form-error" id="report-photo-error" role="alert" hidden></span>
 
                 <div id="report-photo-preview-wrap" class="photo-preview-wrap" hidden>
@@ -170,6 +212,10 @@
       </aside>
 
       <section class="map-stage" aria-label="SAÜ Esentepe Kampüsü interaktif haritası">
+        <button type="button" id="btn-sidebar-expand" class="map-sidebar-expand-btn" hidden>
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-list"></use></svg>
+          <span>Listeyi Aç</span>
+        </button>
         <div class="map-status-stack" aria-live="polite">
           <div id="map-pick-banner" class="map-status-pill map-status-pill--pick" role="status" hidden>
             <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-map-pin"></use></svg>
@@ -204,6 +250,9 @@
           </button>
           <button type="button" id="btn-map-reset" class="map-ctrl-btn" title="Kampüse Odaklan" aria-label="Esentepe Kampüsüne yeniden odaklan">
             <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-crosshair"></use></svg>
+          </button>
+          <button type="button" id="btn-map-locate" class="map-ctrl-btn" title="Konumumu Bul" aria-label="Mevcut konumuma odaklan">
+            <svg class="icon" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-navigation"></use></svg>
           </button>
         </div>
 

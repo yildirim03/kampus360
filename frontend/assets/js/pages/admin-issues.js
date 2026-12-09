@@ -8,7 +8,15 @@ import { initShell } from "./shell.js";
 import { apiRequest } from "../core/api.js";
 import { getCachedSession } from "../core/auth.js";
 import { ISSUE_STATUSES } from "../core/constants.js";
-import { createIcon, createStatusBadge, el, formatDateTr, renderAlert } from "../components/ui.js";
+import {
+  createIcon,
+  createSkeletonRows,
+  createStatusBadge,
+  el,
+  formatDateTr,
+  renderAlert,
+  showToast,
+} from "../components/ui.js";
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 import { fetchCampusConfig } from "../map/campus-config.js";
 
@@ -75,6 +83,12 @@ async function initAdminIssuesPage() {
   const syntheticLabelEl = document.getElementById("admin-synthetic-label");
   const syntheticBannerEl = document.getElementById("admin-synthetic-banner");
 
+  const statusTabs = document.querySelectorAll("[data-status-tab]");
+  const searchInput = document.getElementById("adm-f-search");
+  const filterPanelEl = document.getElementById("admin-issues-filters");
+  const filterToggleBtn = document.getElementById("adm-filter-toggle-btn");
+  const filterCountBadge = document.getElementById("adm-filter-count");
+
   const statusSelect = document.getElementById("adm-f-status");
   const categorySelect = document.getElementById("adm-f-category");
   const buildingSelect = document.getElementById("adm-f-building");
@@ -89,6 +103,9 @@ async function initAdminIssuesPage() {
   const prevBtn = document.getElementById("admin-prev-btn");
   const nextBtn = document.getElementById("admin-next-btn");
   const pageLabelEl = document.getElementById("admin-page-label");
+  const exportMenuBtn = document.getElementById("adm-export-menu-btn");
+  const exportMenuEl = document.getElementById("adm-export-menu");
+  const exportDropdownEl = document.getElementById("adm-export-dropdown");
   const exportCsvBtn = document.getElementById("adm-export-csv");
   const exportGeoJsonBtn = document.getElementById("adm-export-geojson");
 
@@ -97,8 +114,10 @@ async function initAdminIssuesPage() {
   const tbodyEl = document.getElementById("admin-issues-tbody");
   const cardsEl = document.getElementById("admin-issues-cards");
   const drawerEl = document.getElementById("admin-issues-detail-drawer");
+  const drawerBackdropEl = document.getElementById("admin-issues-drawer-backdrop");
 
   const filterState = readInitialStateFromUrl();
+  let searchQuery = "";
   let currentIssues = [];
   let totalCount = 0;
   let loadSeq = 0;
@@ -111,8 +130,19 @@ async function initAdminIssuesPage() {
         filterState.category_code ||
         filterState.building_id ||
         filterState.date_from ||
-        filterState.date_to
+        filterState.date_to ||
+        searchQuery.trim()
     );
+
+  const countAdvancedFilters = () => {
+    let n = 0;
+    if (filterState.category_code) n += 1;
+    if (filterState.building_id) n += 1;
+    if (filterState.date_from) n += 1;
+    if (filterState.date_to) n += 1;
+    if (filterState.sort && filterState.sort !== "newest") n += 1;
+    return n;
+  };
 
   const syncUrlFromState = () => {
     const q = new URLSearchParams();
@@ -141,11 +171,22 @@ async function initAdminIssuesPage() {
     }
     if (syntheticLabelEl) {
       syntheticLabelEl.textContent = filterState.include_synthetic
-        ? "Sentetik test verisi: Açık (Gerçek + Test)"
-        : "Sentetik test verisi: Kapalı";
+        ? "Kapsam: Gerçek + Test"
+        : "Kapsam: Gerçek";
     }
     if (syntheticBannerEl) {
       syntheticBannerEl.hidden = !filterState.include_synthetic;
+    }
+    statusTabs.forEach((tab) => {
+      const val = tab.getAttribute("data-status-tab") || "";
+      const active = val === filterState.status;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    if (filterCountBadge) {
+      const adv = countAdvancedFilters();
+      filterCountBadge.textContent = String(adv);
+      filterCountBadge.hidden = adv === 0;
     }
   };
 
@@ -166,20 +207,18 @@ async function initAdminIssuesPage() {
   const openDetail = (issueId, triggerEl = null) => {
     if (!detailPanel) return;
     highlightSelection(issueId);
+    if (drawerBackdropEl) drawerBackdropEl.hidden = false;
     detailPanel.open(issueId, { triggerEl });
   };
 
   const showLoadingState = () => {
-    if (tableWrapEl) tableWrapEl.hidden = true;
+    if (stateEl) stateEl.hidden = true;
     if (cardsEl) cardsEl.hidden = true;
-    if (!stateEl) return;
-    stateEl.hidden = false;
-    stateEl.className = "list-state-box";
-    stateEl.textContent = "";
-    stateEl.append(
-      createIcon("refresh-cw", "icon icon-sm"),
-      el("span", { text: "Kayıtlı bildirimler yükleniyor..." })
-    );
+    if (tableWrapEl && tbodyEl) {
+      tableWrapEl.hidden = false;
+      tbodyEl.textContent = "";
+      tbodyEl.append(...createSkeletonRows(5, 7));
+    }
   };
 
   const showErrorState = (message) => {
@@ -201,17 +240,31 @@ async function initAdminIssuesPage() {
     );
   };
 
+  const getVisibleIssues = () => {
+    const q = searchQuery.trim().toLocaleLowerCase("tr");
+    if (!q) return currentIssues;
+    const numeric = q.replace(/^#/, "");
+    return currentIssues.filter((it) => {
+      const titleHit = (it.title || "").toLocaleLowerCase("tr").includes(q);
+      const idHit = numeric.length > 0 && String(it.id).includes(numeric);
+      return titleHit || idHit;
+    });
+  };
+
   const renderIssues = () => {
+    const visibleIssues = getVisibleIssues();
     const selectedId = detailPanel ? detailPanel.getCurrentIssueId() : null;
     const scopeSuffix = filterState.include_synthetic
       ? "Gerçek + sentetik kapsam"
       : "Yalnızca gerçek kayıtlar";
 
     if (scopeEl) {
-      if (totalCount === 0 || currentIssues.length === 0) {
+      if (totalCount === 0 || visibleIssues.length === 0) {
         scopeEl.textContent = hasActiveFilters()
           ? `Bu filtrelere uygun bildirim bulunamadı (${scopeSuffix}).`
           : `Henüz kayıtlı bildirim bulunmuyor (${scopeSuffix}).`;
+      } else if (searchQuery.trim()) {
+        scopeEl.textContent = `Arama sonucu: ${visibleIssues.length} / ${currentIssues.length} kayıt · ${scopeSuffix}`;
       } else {
         const startIdx = filterState.offset + 1;
         const endIdx = filterState.offset + currentIssues.length;
@@ -231,7 +284,7 @@ async function initAdminIssuesPage() {
       }
     }
 
-    if (currentIssues.length === 0) {
+    if (visibleIssues.length === 0) {
       if (tbodyEl) tbodyEl.textContent = "";
       if (cardsEl) cardsEl.textContent = "";
       if (tableWrapEl) tableWrapEl.hidden = true;
@@ -278,7 +331,7 @@ async function initAdminIssuesPage() {
     if (tbodyEl) tbodyEl.textContent = "";
     if (cardsEl) cardsEl.textContent = "";
 
-    currentIssues.forEach((issue) => {
+    visibleIssues.forEach((issue) => {
       const isSelected = selectedId !== null && Number(selectedId) === Number(issue.id);
       const buildingText = formatBuildingName(issue.building_id, issue.building_name);
 
@@ -456,6 +509,8 @@ async function initAdminIssuesPage() {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      closeExportMenu();
+      showToast(`${format === "geojson" ? "GeoJSON" : "CSV"} dosyası indirildi.`, "success");
     } catch (err) {
       renderAlert(alertEl, "danger", (err && err.message) || "Dışa aktarma başarısız oldu.");
     } finally {
@@ -512,6 +567,8 @@ async function initAdminIssuesPage() {
     filterState.date_to = "";
     filterState.sort = "newest";
     filterState.offset = 0;
+    searchQuery = "";
+    if (searchInput) searchInput.value = "";
     syncControlsFromState();
     loadIssues();
   };
@@ -521,17 +578,72 @@ async function initAdminIssuesPage() {
     getSession: getCachedSession,
     mode: "admin",
     onClose: () => {
+      if (drawerBackdropEl) drawerBackdropEl.hidden = true;
       highlightSelection(null);
     },
     onStatusUpdated: () => {
+      showToast("Bildirim durumu güncellendi.", "success");
       loadIssues();
     },
   });
+
+  if (drawerBackdropEl) {
+    drawerBackdropEl.addEventListener("click", () => detailPanel.close());
+  }
+
+  statusTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      filterState.status = tab.getAttribute("data-status-tab") || "";
+      filterState.offset = 0;
+      syncControlsFromState();
+      loadIssues();
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      renderIssues();
+    });
+  }
+
+  if (filterToggleBtn && filterPanelEl) {
+    filterToggleBtn.addEventListener("click", () => {
+      const willOpen = filterPanelEl.hidden;
+      filterPanelEl.hidden = !willOpen;
+      filterToggleBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+  }
+
+  const closeExportMenu = () => {
+    if (exportMenuEl) exportMenuEl.hidden = true;
+    if (exportMenuBtn) exportMenuBtn.setAttribute("aria-expanded", "false");
+  };
+
+  if (exportMenuBtn && exportMenuEl) {
+    exportMenuBtn.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      const willOpen = exportMenuEl.hidden;
+      exportMenuEl.hidden = !willOpen;
+      exportMenuBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+    document.addEventListener("click", (evt) => {
+      if (exportDropdownEl && !exportDropdownEl.contains(evt.target) && !exportMenuEl.hidden) {
+        closeExportMenu();
+      }
+    });
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && !exportMenuEl.hidden) {
+        closeExportMenu();
+      }
+    });
+  }
 
   if (statusSelect) {
     statusSelect.addEventListener("change", () => {
       filterState.status = statusSelect.value;
       filterState.offset = 0;
+      syncControlsFromState();
       loadIssues();
     });
   }
@@ -539,6 +651,7 @@ async function initAdminIssuesPage() {
     categorySelect.addEventListener("change", () => {
       filterState.category_code = categorySelect.value;
       filterState.offset = 0;
+      syncControlsFromState();
       loadIssues();
     });
   }
@@ -546,6 +659,7 @@ async function initAdminIssuesPage() {
     buildingSelect.addEventListener("change", () => {
       filterState.building_id = buildingSelect.value;
       filterState.offset = 0;
+      syncControlsFromState();
       loadIssues();
     });
   }
@@ -553,6 +667,7 @@ async function initAdminIssuesPage() {
     dateFromInput.addEventListener("change", () => {
       filterState.date_from = dateFromInput.value;
       filterState.offset = 0;
+      syncControlsFromState();
       loadIssues();
     });
   }
@@ -560,6 +675,7 @@ async function initAdminIssuesPage() {
     dateToInput.addEventListener("change", () => {
       filterState.date_to = dateToInput.value;
       filterState.offset = 0;
+      syncControlsFromState();
       loadIssues();
     });
   }
@@ -567,6 +683,7 @@ async function initAdminIssuesPage() {
     sortSelect.addEventListener("change", () => {
       filterState.sort = VALID_SORTS.has(sortSelect.value) ? sortSelect.value : "newest";
       filterState.offset = 0;
+      syncControlsFromState();
       loadIssues();
     });
   }
@@ -640,6 +757,8 @@ async function initAdminIssuesPage() {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      closeExportMenu();
+      showToast(`${format === "geojson" ? "GeoJSON" : "CSV"} dosyası indirildi.`, "success");
     } catch (err) {
       renderAlert(alertEl, "danger", (err && err.message) || "Dışa aktarma başarısız oldu.");
     } finally {

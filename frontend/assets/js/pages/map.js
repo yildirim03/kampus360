@@ -8,7 +8,14 @@ import { initShell } from "./shell.js";
 import { apiRequest } from "../core/api.js";
 import { getCachedSession } from "../core/auth.js";
 import { ROUTES } from "../core/constants.js";
-import { createIcon, createStatusBadge, el, formatDateTr } from "../components/ui.js";
+import {
+  createIcon,
+  createSkeletonCards,
+  createStatusBadge,
+  el,
+  formatDateTr,
+  showToast,
+} from "../components/ui.js";
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 import { fetchCampusConfig } from "../map/campus-config.js";
 import { createCampusMap } from "../map/campus-map.js";
@@ -80,6 +87,17 @@ async function initMapPage() {
   const errorTextEl = document.getElementById("map-error-text");
   const retryBtn = document.getElementById("map-retry-btn");
 
+  const workspaceEl = document.getElementById("main-content");
+  const sidebarCollapseBtn = document.getElementById("btn-sidebar-collapse");
+  const sidebarExpandBtn = document.getElementById("btn-sidebar-expand");
+  const locateBtn = document.getElementById("btn-map-locate");
+
+  const searchFilterInput = document.getElementById("map-filter-search");
+  const filterToggleBtn = document.getElementById("map-filter-toggle-btn");
+  const filterCountBadge = document.getElementById("map-filter-count");
+  const filtersPanelEl = document.getElementById("map-filters-panel");
+  const quickStatusTabs = document.querySelectorAll("[data-map-quick-status]");
+
   const categorySelect = document.getElementById("map-filter-category");
   const statusSelect = document.getElementById("map-filter-status");
   const buildingSelect = document.getElementById("map-filter-building");
@@ -91,7 +109,6 @@ async function initMapPage() {
   const nextPageBtn = document.getElementById("issues-next-btn");
   const pageLabelEl = document.getElementById("issues-page-label");
 
-  const sidebarReportBtn = document.getElementById("sidebar-report-btn");
   const listViewEl = document.getElementById("sidebar-list-view");
   const reportViewEl = document.getElementById("sidebar-report-view");
   const pickBannerEl = document.getElementById("map-pick-banner");
@@ -119,6 +136,7 @@ async function initMapPage() {
   let currentIssues = [];
   let totalCount = 0;
   let hasNextPage = false;
+  let searchQuery = "";
   let listSeq = 0;
   let listAbortController = null;
   let buildingInfoAbort = null;
@@ -201,7 +219,32 @@ async function initMapPage() {
   };
 
   const hasActiveFilters = () =>
-    Boolean(filterState.category_code || filterState.status || filterState.building_id);
+    Boolean(
+      filterState.category_code ||
+        filterState.status ||
+        filterState.building_id ||
+        searchQuery.trim()
+    );
+
+  const syncFilterBadgesAndTabs = () => {
+    quickStatusTabs.forEach((tab) => {
+      const val = tab.getAttribute("data-map-quick-status") || "";
+      const active = val === filterState.status;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    if (filterCountBadge) {
+      const advCount = [
+        filterState.category_code,
+        filterState.building_id,
+        filterState.status && !["", "open", "resolved"].includes(filterState.status)
+          ? filterState.status
+          : "",
+      ].filter(Boolean).length;
+      filterCountBadge.textContent = String(advCount);
+      filterCountBadge.hidden = advCount === 0;
+    }
+  };
 
   const highlightListCard = (issueId, { scroll = false } = {}) => {
     if (!listContainerEl) return;
@@ -234,12 +277,7 @@ async function initMapPage() {
   const renderIssueListLoading = () => {
     if (!listContainerEl) return;
     listContainerEl.textContent = "";
-    listContainerEl.appendChild(
-      el("div", { className: "list-state-box", role: "status" }, [
-        createIcon("refresh-cw", "icon icon-sm"),
-        el("span", { text: "Kayıtlı kampüs bildirimleri yükleniyor..." }),
-      ])
-    );
+    listContainerEl.append(...createSkeletonCards(4));
   };
 
   const renderIssueListError = (message) => {
@@ -260,10 +298,23 @@ async function initMapPage() {
     );
   };
 
+  const getVisibleIssues = () => {
+    const q = searchQuery.trim().toLocaleLowerCase("tr");
+    if (!q) return currentIssues;
+    return currentIssues.filter((it) => {
+      const titleHit = (it.title || "").toLocaleLowerCase("tr").includes(q);
+      const bName = it.building && it.building.name ? it.building.name : "";
+      const bHit = bName.toLocaleLowerCase("tr").includes(q);
+      return titleHit || bHit;
+    });
+  };
+
   const renderIssueList = () => {
     if (!listContainerEl) return;
     listContainerEl.textContent = "";
 
+    syncFilterBadgesAndTabs();
+    const visibleIssues = getVisibleIssues();
     const activeSelectedId = detailPanel ? detailPanel.getCurrentIssueId() : null;
 
     if (filterResetBtn) {
@@ -272,10 +323,12 @@ async function initMapPage() {
 
     // R-09: API'nin döndürdüğü gerçek total_count ve geçerli sayfa aralığı gösterilir
     if (scopeTextEl) {
-      if (totalCount === 0 || currentIssues.length === 0) {
+      if (totalCount === 0 || visibleIssues.length === 0) {
         scopeTextEl.textContent = hasActiveFilters()
           ? "Bu filtrelere uygun bildirim bulunamadı."
           : "Henüz kayıtlı bildirim bulunmuyor.";
+      } else if (searchQuery.trim()) {
+        scopeTextEl.textContent = `Arama: ${visibleIssues.length} / ${currentIssues.length} bildirim`;
       } else {
         const startIdx = filterState.offset + 1;
         const endIdx = filterState.offset + currentIssues.length;
@@ -299,7 +352,7 @@ async function initMapPage() {
       }
     }
 
-    if (currentIssues.length === 0) {
+    if (visibleIssues.length === 0) {
       const children = [
         createIcon("clipboard-list", "icon"),
         el("p", {
@@ -312,8 +365,8 @@ async function initMapPage() {
           className: "text-xs",
           style: "margin: 0;",
           text: hasActiveFilters()
-            ? "Farklı kategori, durum veya bina seçebilir ya da filtreleri temizleyebilirsiniz."
-            : "Kampüste gördüğünüz ilk fiziksel sorunu bildirmek için yukarıdaki Sorun Bildir düğmesini kullanabilirsiniz.",
+            ? "Farklı kategori, durum veya arama ifadesi deneyebilirsiniz."
+            : "Kampüste gördüğünüz ilk fiziksel sorunu bildirmek için üst çubuktaki Sorun Bildir düğmesini kullanabilirsiniz.",
         }),
       ];
       if (hasActiveFilters()) {
@@ -326,12 +379,22 @@ async function initMapPage() {
             onClick: resetFilters,
           })
         );
+      } else {
+        children.push(
+          el("button", {
+            type: "button",
+            className: "btn btn-primary btn-sm",
+            style: "margin-top: 10px;",
+            text: "İlk Sorunu Bildir",
+            onClick: openReportFlow,
+          })
+        );
       }
       listContainerEl.appendChild(el("div", { className: "empty-state" }, children));
       return;
     }
 
-    currentIssues.forEach((issue) => {
+    visibleIssues.forEach((issue) => {
       const isSelected = activeSelectedId !== null && Number(issue.id) === Number(activeSelectedId);
       const cardBtn = el(
         "button",
@@ -443,10 +506,23 @@ async function initMapPage() {
     filterState.status = "";
     filterState.building_id = "";
     filterState.offset = 0;
+    searchQuery = "";
+    if (searchFilterInput) searchFilterInput.value = "";
     if (categorySelect) categorySelect.value = "";
     if (statusSelect) statusSelect.value = "";
     if (buildingSelect) buildingSelect.value = "";
+    syncFilterBadgesAndTabs();
     loadIssues();
+  };
+
+  const setSidebarCollapsed = (collapsed) => {
+    if (!workspaceEl) return;
+    workspaceEl.classList.toggle("is-sidebar-collapsed", collapsed);
+    if (sidebarCollapseBtn) sidebarCollapseBtn.setAttribute("aria-expanded", String(!collapsed));
+    if (sidebarExpandBtn) sidebarExpandBtn.hidden = !collapsed;
+    requestAnimationFrame(() => {
+      if (campusMap) campusMap.updateSize();
+    });
   };
 
   const openReportFlow = () => {
@@ -456,6 +532,7 @@ async function initMapPage() {
       return;
     }
     if (!reportController) return;
+    setSidebarCollapsed(false);
     hideBuildingInfo();
     if (detailPanel && detailPanel.isOpen()) {
       detailPanel.close();
@@ -464,9 +541,35 @@ async function initMapPage() {
     reportController.start();
   };
 
-  if (sidebarReportBtn) {
-    sidebarReportBtn.addEventListener("click", openReportFlow);
+  if (sidebarCollapseBtn) {
+    sidebarCollapseBtn.addEventListener("click", () => setSidebarCollapsed(true));
   }
+  if (sidebarExpandBtn) {
+    sidebarExpandBtn.addEventListener("click", () => setSidebarCollapsed(false));
+  }
+  if (filterToggleBtn && filtersPanelEl) {
+    filterToggleBtn.addEventListener("click", () => {
+      const willOpen = filtersPanelEl.hidden;
+      filtersPanelEl.hidden = !willOpen;
+      filterToggleBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+  }
+  if (searchFilterInput) {
+    searchFilterInput.addEventListener("input", () => {
+      searchQuery = searchFilterInput.value;
+      renderIssueList();
+    });
+  }
+  quickStatusTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const nextStatus = tab.getAttribute("data-map-quick-status") || "";
+      filterState.status = nextStatus;
+      filterState.offset = 0;
+      if (statusSelect) statusSelect.value = nextStatus;
+      syncFilterBadgesAndTabs();
+      loadIssues();
+    });
+  });
   window.addEventListener("kampus360:open-report", openReportFlow);
 
   if (categorySelect) {
@@ -612,6 +715,7 @@ async function initMapPage() {
           }
         },
         onIssueUpdated: async ({ issue }) => {
+          showToast("Bildiriminiz güncellendi.", "success");
           if (issue && issue.id) {
             await loadIssues({ selectIssueId: issue.id, focusSelected: false });
           } else {
@@ -619,6 +723,7 @@ async function initMapPage() {
           }
         },
         onIssueDeleted: async () => {
+          showToast("Bildiriminiz kalıcı olarak silindi.", "success");
           await loadIssues();
         },
       });
@@ -668,6 +773,45 @@ async function initMapPage() {
       if (zoomInBtn) zoomInBtn.addEventListener("click", () => campusMap.zoomIn());
       if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => campusMap.zoomOut());
       if (resetBtn) resetBtn.addEventListener("click", () => campusMap.fitToCampus({ animate: true }));
+      if (locateBtn) {
+        locateBtn.addEventListener("click", () => {
+          if (!navigator.geolocation) {
+            showToast("Tarayıcınız konum servisini desteklemiyor.", "warning");
+            return;
+          }
+          locateBtn.disabled = true;
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              locateBtn.disabled = false;
+              const coord3857 = window.ol.proj.fromLonLat([
+                pos.coords.longitude,
+                pos.coords.latitude,
+              ]);
+              const inside = window.ol.extent.containsCoordinate(
+                campusMap.campusExtent3857,
+                coord3857
+              );
+              const curZoom = Number(campusMap.view.getZoom()) || 16;
+              campusMap.view.animate({
+                center: coord3857,
+                zoom: Math.max(curZoom, 17),
+                duration: 240,
+              });
+              showToast(
+                inside
+                  ? "Mevcut konumunuza odaklanıldı."
+                  : "Konumunuz kampüs alanı dışında görünüyor.",
+                inside ? "success" : "warning"
+              );
+            },
+            () => {
+              locateBtn.disabled = false;
+              showToast("Konum izni alınamadı veya konum doğrulanamadı.", "warning");
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        });
+      }
 
       document.querySelectorAll('[data-switch-view="map"]').forEach((btn) => {
         btn.addEventListener("click", () => {

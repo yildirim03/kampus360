@@ -35,46 +35,42 @@
             title="Sentetik test kayıtlarını istatistiklere, haritaya ve listeye dahil et veya gizle"
           >
             <span class="scope-toggle-dot" aria-hidden="true"></span>
-            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+            <span id="admin-synthetic-label">Kapsam: Gerçek</span>
           </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
       <main id="main-content" class="admin-content">
-        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-4);">
+        <div id="admin-synthetic-banner" class="synthetic-strip" role="status" hidden>
           <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
           <span id="admin-synthetic-banner-text">
-            Sentetik test kayıtları bu ekrana dahil edildi. Gösterilen sayılar gerçek ve sentetik kayıtların toplamıdır; öğrenci haritası varsayılan olarak yalnızca gerçek kayıtları gösterir.
+            Sentetik test kayıtları bu ekrana dahil edildi (öğrenci haritası varsayılan olarak yalnızca gerçek kayıtları gösterir).
           </span>
         </div>
 
-        <div id="admin-dashboard-alert" aria-live="polite" style="margin-bottom: var(--space-4);"></div>
+        <div id="admin-dashboard-alert" aria-live="polite" style="margin-bottom: var(--space-3);"></div>
 
-        <section class="kpi-grid" aria-label="Durum özeti kartları">
+        <section class="kpi-grid--four" aria-label="Durum özeti kartları">
           <a class="kpi-card kpi-card--link" href="/yonetim/bildirimler" data-kpi-status="">
-            <div class="kpi-label">Toplam</div>
+            <div class="kpi-label">Toplam Bildirim</div>
             <div class="kpi-value" id="kpi-total">—</div>
+            <div class="kpi-sub">Çözüm oranı: <span id="kpi-resolution-rate">—</span></div>
           </a>
           <a class="kpi-card kpi-card--link kpi-card--open" href="/yonetim/bildirimler?status=open" data-kpi-status="open">
-            <div class="kpi-label">Yeni</div>
+            <div class="kpi-label">Yeni (Bekleyen)</div>
             <div class="kpi-value" id="kpi-open">—</div>
+            <div class="kpi-sub">İlk inceleme bekliyor</div>
           </a>
           <a class="kpi-card kpi-card--link kpi-card--in_review" href="/yonetim/bildirimler?status=in_review" data-kpi-status="in_review">
-            <div class="kpi-label">İnceleniyor</div>
-            <div class="kpi-value" id="kpi-in-review">—</div>
-          </a>
-          <a class="kpi-card kpi-card--link kpi-card--planned" href="/yonetim/bildirimler?status=planned" data-kpi-status="planned">
-            <div class="kpi-label">Planlandı</div>
-            <div class="kpi-value" id="kpi-planned">—</div>
+            <div class="kpi-label">İşlem Sürecinde</div>
+            <div class="kpi-value" id="kpi-in-progress">—</div>
+            <div class="kpi-sub"><span id="kpi-in-review">—</span> inceleme · <span id="kpi-planned">—</span> planlı</div>
           </a>
           <a class="kpi-card kpi-card--link kpi-card--resolved" href="/yonetim/bildirimler?status=resolved" data-kpi-status="resolved">
             <div class="kpi-label">Çözüldü</div>
             <div class="kpi-value" id="kpi-resolved">—</div>
-          </a>
-          <a class="kpi-card kpi-card--link kpi-card--rejected" href="/yonetim/bildirimler?status=rejected" data-kpi-status="rejected">
-            <div class="kpi-label">Reddedildi</div>
-            <div class="kpi-value" id="kpi-rejected">—</div>
+            <div class="kpi-sub">Reddedildi: <span id="kpi-rejected">—</span></div>
           </a>
         </section>
 
@@ -147,11 +143,8 @@
             <section class="card" aria-labelledby="dash-building-title">
               <div class="card-header">
                 <h2 id="dash-building-title" class="card-title">Bina Bazlı Özet</h2>
-                <span class="text-xs text-muted">En fazla 25 bina</span>
+                <span class="text-xs text-muted">İlk 25 bina</span>
               </div>
-              <p class="text-xs text-muted" style="margin: 0 0 var(--space-3);">
-                Yalnızca en az bir bildirimle eşleşen binalar gösterilir (API üst sınırı: 25 bina).
-              </p>
               <div id="dash-building-summary" aria-live="polite">
                 <div class="list-state-box" role="status">
                   <span>Bina özeti yükleniyor...</span>
@@ -161,76 +154,78 @@
           </div>
         </div>
 
-        <section class="card dash-priority-card" aria-labelledby="dash-priority-title">
-          <div class="card-header">
+        <section class="card" aria-labelledby="dash-ops-title">
+          <div class="card-header dash-card-header">
             <div>
-              <h2 id="dash-priority-title" class="card-title">Öncelikli Bakım Talepleri</h2>
+              <h2 id="dash-ops-title" class="card-title">Operasyon Listesi</h2>
               <p id="dash-priority-scope" class="text-xs text-muted" style="margin: 2px 0 0;">
                 En yüksek skorlu ilk 5 aktif bildirim · Akademik karar destek göstergesi; resmî bakım önceliği değildir.
               </p>
-            </div>
-            <div class="dash-card-actions">
-              <a class="btn btn-primary btn-sm" href="/yonetim/oncelikler" id="dash-priority-all-link">Tüm Bakım Önceliklerini Gör</a>
-            </div>
-          </div>
-
-          <div id="dash-priority-table-wrap" class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Sıra</th>
-                  <th>Bildirim</th>
-                  <th>Kategori</th>
-                  <th>Bina / Konum</th>
-                  <th>Toplam Skor</th>
-                  <th>Öncelik Seviyesi</th>
-                  <th>İşlemler</th>
-                </tr>
-              </thead>
-              <tbody id="dash-priority-tbody">
-                <tr>
-                  <td colspan="7" class="text-muted">Öncelikli bakım talepleri yükleniyor...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div id="dash-priority-cards" class="admin-mobile-cards" hidden></div>
-        </section>
-
-        <section class="card" aria-labelledby="dash-recent-title">
-          <div class="card-header">
-            <div>
-              <h2 id="dash-recent-title" class="card-title">Son Bildirimler</h2>
-              <p id="dash-recent-scope" class="text-xs text-muted" style="margin: 2px 0 0;">
+              <p id="dash-recent-scope" class="text-xs text-muted" style="margin: 2px 0 0;" hidden>
                 En güncel kayıtlar oluşturulma tarihine göre listelenir.
               </p>
             </div>
-            <div class="dash-card-actions">
-              <a class="btn btn-secondary btn-sm" href="/yonetim/bildirimler" id="dash-manage-all-link">Tüm Bildirimleri Yönet</a>
+            <div class="ops-controls-right">
+              <div class="dash-tabs" role="tablist" aria-label="Genel bakış tablosu seçimi">
+                <button type="button" id="dash-tab-priority" class="dash-tab is-active" role="tab" aria-selected="true" aria-controls="dash-panel-priority">
+                  Öncelikli İlk 5
+                </button>
+                <button type="button" id="dash-tab-recent" class="dash-tab" role="tab" aria-selected="false" aria-controls="dash-panel-recent">
+                  Son Bildirimler
+                </button>
+              </div>
+              <a class="btn btn-primary btn-sm" href="/yonetim/oncelikler" id="dash-priority-all-link">Tüm Öncelikler</a>
+              <a class="btn btn-secondary btn-sm" href="/yonetim/bildirimler" id="dash-manage-all-link" hidden>Tüm Bildirimler</a>
             </div>
           </div>
 
-          <div id="dash-recent-table-wrap" class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Bildirim</th>
-                  <th>Kategori</th>
-                  <th>Bina / Konum</th>
-                  <th>Durum</th>
-                  <th>Destek</th>
-                  <th>Tarih</th>
-                  <th>İşlem</th>
-                </tr>
-              </thead>
-              <tbody id="dash-recent-tbody">
-                <tr>
-                  <td colspan="7" class="text-muted">Son bildirimler yükleniyor...</td>
-                </tr>
-              </tbody>
-            </table>
+          <div id="dash-panel-priority" role="tabpanel" aria-labelledby="dash-tab-priority">
+            <div id="dash-priority-table-wrap" class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Sıra</th>
+                    <th>Bildirim</th>
+                    <th>Kategori</th>
+                    <th>Bina / Konum</th>
+                    <th>Toplam Skor</th>
+                    <th>Öncelik Seviyesi</th>
+                    <th>İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-priority-tbody">
+                  <tr>
+                    <td colspan="7" class="text-muted">Öncelikli bakım talepleri yükleniyor...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="dash-priority-cards" class="admin-mobile-cards" hidden></div>
           </div>
-          <div id="dash-recent-cards" class="admin-mobile-cards" hidden></div>
+
+          <div id="dash-panel-recent" role="tabpanel" aria-labelledby="dash-tab-recent" hidden>
+            <div id="dash-recent-table-wrap" class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Bildirim</th>
+                    <th>Kategori</th>
+                    <th>Bina / Konum</th>
+                    <th>Durum</th>
+                    <th>Destek</th>
+                    <th>Tarih</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-recent-tbody">
+                  <tr>
+                    <td colspan="7" class="text-muted">Son bildirimler yükleniyor...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="dash-recent-cards" class="admin-mobile-cards" hidden></div>
+          </div>
         </section>
       </main>
 

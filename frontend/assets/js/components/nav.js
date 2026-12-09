@@ -105,13 +105,15 @@ function createUserMenu(user) {
   ]);
   dropdown.appendChild(headerInfo);
 
+  const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+  const inAdminArea =
+    currentPath === ROUTES.adminDashboard || currentPath.startsWith(`${ROUTES.adminDashboard}/`);
+
   const menuLinks = isAdmin
     ? [
-        { href: ROUTES.adminDashboard, label: "Genel Bakış", icon: "layout-dashboard" },
-        { href: ROUTES.adminIssues, label: "Bildirim Yönetimi", icon: "clipboard-list" },
-        { href: ROUTES.adminAnalysis, label: "Mekânsal Analiz", icon: "layers" },
-        { href: ROUTES.adminPriority, label: "Bakım Öncelikleri", icon: "chart-column" },
-        { href: ROUTES.map, label: "Kampüs Haritası", icon: "map" },
+        ...(!inAdminArea
+          ? [{ href: ROUTES.adminDashboard, label: "Yönetim Paneli", icon: "layout-dashboard" }]
+          : []),
         { href: ROUTES.myIssues, label: "Bildirimlerim", icon: "clipboard-list" },
       ]
     : [
@@ -204,12 +206,7 @@ export function mountStudentTopbar(mountEl, session) {
     navItems.push({ href: ROUTES.myIssues, label: "Bildirimlerim", icon: "clipboard-list" });
   }
   if (isAdmin) {
-    navItems.push(
-      { href: ROUTES.adminDashboard, label: "Genel Bakış", icon: "layout-dashboard" },
-      { href: ROUTES.adminIssues, label: "Bildirim Yönetimi", icon: "clipboard-list" },
-      { href: ROUTES.adminAnalysis, label: "Mekânsal Analiz", icon: "layers" },
-      { href: ROUTES.adminPriority, label: "Bakım Öncelikleri", icon: "chart-column" }
-    );
+    navItems.push({ href: ROUTES.adminDashboard, label: "Yönetim Paneli", icon: "layout-dashboard" });
   }
 
   const nav = el(
@@ -251,17 +248,6 @@ export function mountStudentTopbar(mountEl, session) {
     actions.appendChild(reportBtn);
 
     actions.appendChild(createUserMenu(session.user));
-
-    const quickLogout = el(
-      "button",
-      {
-        type: "button",
-        className: "btn btn-secondary btn-sm",
-        onClick: () => handleLogoutClick(quickLogout, null),
-      },
-      [createIcon("log-out", "icon icon-sm"), el("span", { text: "Çıkış Yap" })]
-    );
-    actions.appendChild(quickLogout);
   } else {
     actions.appendChild(
       el(

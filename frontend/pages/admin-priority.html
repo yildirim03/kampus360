@@ -33,26 +33,25 @@
             title="Sentetik test kayıtlarını bakım önceliği hesaplamasına dahil et veya hariç tut"
           >
             <span class="scope-toggle-dot" aria-hidden="true"></span>
-            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+            <span id="admin-synthetic-label">Kapsam: Gerçek</span>
           </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
       <main id="main-content" class="admin-content">
-        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-3);">
+        <div id="admin-synthetic-banner" class="synthetic-strip" role="status" hidden>
           <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
           <span>
-            Sentetik test kayıtları bakım önceliği hesaplamasına dahil edildi (Gerçek + Test kapsamı). Sentetik kayıtlar "Test Verisi" rozetiyle ayırt edilir; öğrenci haritasının varsayılan kapsamı değişmez.
+            Sentetik test kayıtları bakım önceliği hesaplamasına dahil edildi (öğrenci haritasının varsayılan kapsamı değişmez).
           </span>
         </div>
 
-        <div class="alert alert-warning" role="note" style="margin-bottom: var(--space-4);">
-          <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
-          <span>
-            <strong>Akademik karar destek göstergesi; resmî bakım önceliği değildir.</strong>
-            Öncelik skorları otomatik iş emri, kesin güvenlik riski veya resmî üniversite kararı niteliği taşımaz; yalnızca aktif kayıtlar (Yeni, İnceleniyor, Planlandı) değerlendirilir.
-          </span>
+        <div class="priority-notice-bar" role="note">
+          <div class="priority-notice-main">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
+            <span><strong>Akademik karar destek göstergesi; resmî bakım önceliği değildir.</strong> Yalnızca aktif kayıtlar değerlendirilir.</span>
+          </div>
         </div>
 
         <section class="priority-kpi-grid" aria-label="Bakım önceliği özet kartları">
@@ -119,16 +118,46 @@
           </div>
         </details>
 
-        <form id="priority-filters" class="filter-bar priority-filter-bar" aria-label="Bakım önceliği filtreleri" novalidate>
-          <div class="form-group">
-            <label class="form-label" for="prio-f-level">Öncelik Seviyesi</label>
-            <select class="form-select" id="prio-f-level" name="priority_level">
-              <option value="">Tümü</option>
-              <option value="high">Yüksek (skor ≥ 110)</option>
-              <option value="medium">Orta (65 ≤ skor &lt; 110)</option>
-              <option value="low">Düşük (skor &lt; 65)</option>
-            </select>
+        <div class="ops-controls-bar">
+          <div class="ops-controls-right" style="flex: 1 1 auto;">
+            <div class="toolbar-search-wrap" style="min-width: 240px;">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-search"></use></svg>
+              <input
+                class="form-control toolbar-search-input"
+                id="prio-f-search"
+                name="search"
+                type="search"
+                placeholder="Başlık veya #kimlik ara..."
+                aria-label="Başlık veya kimlik numarası ara"
+                autocomplete="off"
+              >
+            </div>
+            <div class="priority-sort-group">
+              <select class="form-select" id="prio-f-sort" name="sort" aria-label="Öncelik sıralaması" style="height: 36px; font-size: var(--text-sm);">
+                <option value="score_desc">Skor: Yüksekten düşüğe</option>
+                <option value="score_asc">Skor: Düşükten yükseğe</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              id="prio-filter-toggle-btn"
+              class="btn btn-secondary btn-sm filter-toggle-btn"
+              aria-expanded="false"
+              aria-controls="priority-filters"
+            >
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-sliders-horizontal"></use></svg>
+              <span>Filtreler</span>
+              <span id="prio-filter-count" class="filter-count-badge" hidden>0</span>
+            </button>
           </div>
+          <div id="priority-pagination" class="admin-pagination" hidden>
+            <button type="button" id="prio-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
+            <span id="prio-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
+            <button type="button" id="prio-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
+          </div>
+        </div>
+
+        <form id="priority-filters" class="filter-bar priority-filter-bar collapsible-filter-panel" aria-label="Bakım önceliği filtreleri" novalidate hidden>
           <div class="form-group">
             <label class="form-label" for="prio-f-category">Kategori</label>
             <select class="form-select" id="prio-f-category" name="category_code">
@@ -150,49 +179,18 @@
               <option value="">Tüm binalar ve açık alanlar</option>
             </select>
           </div>
-          <div class="form-group priority-search-group">
-            <label class="form-label" for="prio-f-search">Ara (Başlık / Kimlik)</label>
-            <input
-              class="form-control"
-              id="prio-f-search"
-              name="search"
-              type="search"
-              placeholder="Başlık veya #kimlik..."
-              autocomplete="off"
-            >
-          </div>
-          <div class="form-group priority-sort-group">
-            <label class="form-label" for="prio-f-sort">Sıralama</label>
-            <select class="form-select" id="prio-f-sort" name="sort">
-              <option value="score_desc">Yüksekten düşüğe (Varsayılan)</option>
-              <option value="score_asc">Düşükten yükseğe</option>
-            </select>
-          </div>
           <button type="button" id="prio-f-reset" class="btn btn-secondary">Filtreleri Temizle</button>
         </form>
 
         <div id="priority-alert" aria-live="polite" style="margin-bottom: var(--space-3);"></div>
 
         <div class="admin-list-toolbar">
-          <div class="priority-toolbar-left">
-            <p id="priority-scope-info" class="text-sm text-muted" style="margin: 0;" aria-live="polite">
-              Bakım öncelikleri yükleniyor...
-            </p>
-            <div class="score-legend-inline" aria-label="Skor bileşeni renk açıklaması">
-              <span class="score-legend-chip"><span class="score-legend-dot" style="background-color: #2563EB;" aria-hidden="true"></span>Kategori</span>
-              <span class="score-legend-chip"><span class="score-legend-dot" style="background-color: #0D9488;" aria-hidden="true"></span>Destek</span>
-              <span class="score-legend-chip"><span class="score-legend-dot" style="background-color: #8B5CF6;" aria-hidden="true"></span>Yakın tekrar</span>
-              <span class="score-legend-chip"><span class="score-legend-dot" style="background-color: #D97706;" aria-hidden="true"></span>Süre</span>
-            </div>
-          </div>
-          <div id="priority-pagination" class="admin-pagination" hidden>
-            <button type="button" id="prio-prev-btn" class="btn btn-secondary btn-sm">Önceki</button>
-            <span id="prio-page-label" class="text-xs text-muted">Sayfa 1 / 1</span>
-            <button type="button" id="prio-next-btn" class="btn btn-secondary btn-sm">Sonraki</button>
-          </div>
+          <p id="priority-scope-info" class="text-sm text-muted" style="margin: 0;" aria-live="polite">
+            Bakım öncelikleri yükleniyor...
+          </p>
         </div>
 
-        <div id="priority-state" class="list-state-box" role="status">
+        <div id="priority-state" class="list-state-box" role="status" hidden>
           <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-refresh-cw"></use></svg>
           <span>Bakım önceliği verileri yükleniyor...</span>
         </div>
@@ -201,14 +199,12 @@
           <table class="data-table priority-table">
             <thead>
               <tr>
-                <th>Genel Sıra</th>
+                <th>Sıra</th>
                 <th>Bildirim</th>
                 <th>Kategori</th>
                 <th>Bina / Konum</th>
                 <th>Durum</th>
-                <th>Skor Bileşenleri</th>
-                <th>Toplam Skor</th>
-                <th>Öncelik Seviyesi</th>
+                <th>Öncelik Skoru</th>
                 <th>İşlemler</th>
               </tr>
             </thead>

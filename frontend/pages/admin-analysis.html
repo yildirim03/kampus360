@@ -35,62 +35,71 @@
             title="Sentetik test kayıtlarını tüm mekânsal analizlere dahil et veya hariç tut"
           >
             <span class="scope-toggle-dot" aria-hidden="true"></span>
-            <span id="admin-synthetic-label">Sentetik test verisi: Kapalı</span>
+            <span id="admin-synthetic-label">Kapsam: Gerçek</span>
           </button>
           <span id="admin-user-label" class="text-sm text-muted">Yönetici</span>
         </div>
       </header>
 
       <main id="main-content" class="admin-content analysis-main">
-        <div id="admin-synthetic-banner" class="alert alert-warning" role="status" hidden style="margin-bottom: var(--space-3);">
+        <div id="admin-synthetic-banner" class="synthetic-strip" role="status" hidden>
           <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-info"></use></svg>
           <span>
-            Sentetik test kayıtları tüm mekânsal analizlere dahil edildi (Gerçek + Test kapsamı). Hesaplamalar kapsam-doğru PostGIS analiz API'leri üzerinden yapılır; öğrenci haritasının varsayılan kapsamı değişmez.
+            Sentetik test kayıtları tüm mekânsal analizlere dahil edildi (öğrenci haritasının varsayılan kapsamı değişmez).
           </span>
         </div>
 
-        <div class="analysis-workspace">
+        <div id="analysis-workspace" class="analysis-workspace">
           <aside class="analysis-panel" aria-label="Mekânsal analiz kontrol paneli">
             <section class="analysis-block" aria-labelledby="analysis-type-heading">
               <div class="analysis-block-head">
                 <h2 id="analysis-type-heading" class="analysis-block-title">Analiz Türü</h2>
-                <span id="analysis-scope-tag" class="analysis-scope-chip">Yalnızca gerçek</span>
+                <button
+                  type="button"
+                  id="analysis-panel-toggle"
+                  class="panel-collapse-btn"
+                  title="Analiz panelini daralt"
+                  aria-label="Analiz panelini daralt"
+                  aria-expanded="true"
+                >
+                  <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chevron-left"></use></svg>
+                </button>
               </div>
-              <div class="analysis-option-list" role="radiogroup" aria-label="Mekânsal analiz seçimi">
+              <div class="analysis-option-list analysis-option-grid" role="radiogroup" aria-label="Mekânsal analiz seçimi">
                 <label class="analysis-option">
                   <input type="radio" name="analysis" value="heatmap" checked>
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-flame"></use></svg>
-                  <span>Isı haritası</span>
+                  <span>Isı Haritası</span>
                 </label>
                 <label class="analysis-option">
                   <input type="radio" name="analysis" value="grid">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-grid-3x3"></use></svg>
-                  <span>100 m yoğunluk ızgarası</span>
+                  <span>100 m Izgara</span>
                 </label>
                 <label class="analysis-option">
                   <input type="radio" name="analysis" value="buildings">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-building"></use></svg>
-                  <span>Bina bazlı analiz</span>
+                  <span>Bina Analizi</span>
                 </label>
                 <label class="analysis-option">
                   <input type="radio" name="analysis" value="buffer">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-circle-dot"></use></svg>
-                  <span>Tampon bölge (30 m / etkileşimli)</span>
+                  <span>Tampon Bölge</span>
                 </label>
                 <label class="analysis-option">
                   <input type="radio" name="analysis" value="clusters">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
-                  <span>Benzer sorun çiftleri (≤ 30 m)</span>
+                  <span>Yakın Çiftler</span>
                 </label>
                 <label class="analysis-option">
                   <input type="radio" name="analysis" value="priority">
                   <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-chart-column"></use></svg>
-                  <span>Bakım önceliği haritası</span>
+                  <span>Bakım Önceliği</span>
                 </label>
               </div>
             </section>
 
-            <details class="analysis-desc-details" open>
+            <details class="analysis-desc-details">
               <summary class="analysis-desc-summary">Analiz Açıklaması ve Kapsam</summary>
               <section id="analysis-description" class="analysis-desc-box" aria-live="polite"></section>
             </details>
@@ -127,6 +136,10 @@
           </aside>
 
           <section class="map-stage analysis-map-stage card" aria-label="Mekânsal analiz kampüs haritası">
+            <button type="button" id="analysis-panel-expand" class="map-sidebar-expand-btn" hidden>
+              <svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons/sprite.svg#icon-layers"></use></svg>
+              <span>Analiz Panelini Aç</span>
+            </button>
             <div id="analysis-campus-map" class="campus-map-canvas" role="application" aria-label="SAÜ Esentepe Kampüsü mekânsal analiz haritası"></div>
 
             <div class="map-status-stack" aria-live="polite">

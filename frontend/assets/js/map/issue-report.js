@@ -5,7 +5,14 @@
 
 import { ApiError, apiRequest } from "../core/api.js";
 import { ROUTES } from "../core/constants.js";
-import { createIcon, createStatusBadge, el, formatDateTr, renderAlert } from "../components/ui.js";
+import {
+  createIcon,
+  createStatusBadge,
+  el,
+  formatDateTr,
+  renderAlert,
+  showToast,
+} from "../components/ui.js";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -68,8 +75,10 @@ export function createIssueReportController({
   const similarBoxEl = document.getElementById("report-similar-box");
 
   const categorySelect = document.getElementById("report-category");
+  const categoryChipsEl = document.getElementById("report-category-chips");
   const titleInput = document.getElementById("report-title");
   const descInput = document.getElementById("report-description");
+  const photoDropzoneEl = document.getElementById("report-photo-dropzone");
   const photoInput = document.getElementById("report-photo");
   const photoPreviewWrap = document.getElementById("report-photo-preview-wrap");
   const photoPreviewImg = document.getElementById("report-photo-preview-img");
@@ -88,13 +97,50 @@ export function createIssueReportController({
   const cancelBtn = document.getElementById("report-cancel-btn");
   const resultBoxEl = document.getElementById("report-result-box");
 
+  const syncCategoryChips = () => {
+    if (!categoryChipsEl) return;
+    const current = categorySelect ? categorySelect.value : "";
+    categoryChipsEl.querySelectorAll(".category-chip").forEach((chip) => {
+      const active = chip.getAttribute("data-category-code") === current;
+      chip.classList.toggle("is-selected", active);
+      chip.setAttribute("aria-checked", String(active));
+    });
+  };
+
   // Kategorileri yalnız /api/campus/config verisinden doldur (sabit liste yok)
   if (categorySelect && Array.isArray(categories)) {
     categorySelect.textContent = "";
+    if (categoryChipsEl) categoryChipsEl.textContent = "";
     const placeholder = el("option", { value: "", text: "Kategori seçiniz..." });
     categorySelect.appendChild(placeholder);
     categories.forEach((cat) => {
       categorySelect.appendChild(el("option", { value: cat.code, text: cat.name }));
+      if (categoryChipsEl) {
+        const chipBtn = el(
+          "button",
+          {
+            type: "button",
+            className: "category-chip",
+            role: "radio",
+            "aria-checked": "false",
+            "data-category-code": cat.code,
+            onClick: () => {
+              categorySelect.value = cat.code;
+              categorySelect.dispatchEvent(new Event("change", { bubbles: true }));
+              syncCategoryChips();
+            },
+          },
+          [
+            el("span", {
+              className: "category-chip-dot",
+              style: cat.color_hex ? `background-color: ${cat.color_hex};` : undefined,
+              "aria-hidden": "true",
+            }),
+            el("span", { text: cat.name }),
+          ]
+        );
+        categoryChipsEl.appendChild(chipBtn);
+      }
     });
   }
 
@@ -454,6 +500,7 @@ export function createIssueReportController({
       form.reset();
       form.hidden = false;
     }
+    syncCategoryChips();
     if (resultBoxEl) {
       resultBoxEl.hidden = true;
       resultBoxEl.textContent = "";
@@ -627,6 +674,7 @@ export function createIssueReportController({
 
   if (categorySelect) {
     categorySelect.addEventListener("change", () => {
+      syncCategoryChips();
       setFieldError(categorySelect, categoryErrEl, "");
       if (selectedCoords) {
         runSpatialValidation();
@@ -650,57 +698,78 @@ export function createIssueReportController({
     });
   }
 
+  const applyPhotoFile = (file) => {
+    setFieldError(photoInput, photoErrEl, "");
+    if (!file) {
+      clearPhotoSelection();
+      return;
+    }
+
+    const dotIdx = file.name.lastIndexOf(".");
+    const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+    const mimeOk = file.type ? ALLOWED_MIME_TYPES.has(file.type) : true;
+    const extOk = ext ? ALLOWED_EXTENSIONS.has(ext) : ALLOWED_MIME_TYPES.has(file.type);
+
+    if (!mimeOk || !extOk) {
+      clearPhotoSelection();
+      setFieldError(
+        photoInput,
+        photoErrEl,
+        "Yalnızca JPEG, PNG veya WEBP biçiminde fotoğraf yüklenebilir."
+      );
+      return;
+    }
+
+    if (file.size === 0) {
+      clearPhotoSelection();
+      setFieldError(photoInput, photoErrEl, "Seçilen fotoğraf dosyası boş.");
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_BYTES) {
+      clearPhotoSelection();
+      setFieldError(
+        photoInput,
+        photoErrEl,
+        "Fotoğraf boyutu en fazla 5 MB olabilir."
+      );
+      return;
+    }
+
+    clearPhotoPreviewUrl();
+    selectedPhoto = file;
+    previewObjectUrl = URL.createObjectURL(file);
+    if (photoPreviewImg) {
+      photoPreviewImg.src = previewObjectUrl;
+      photoPreviewImg.alt = `Yüklenecek fotoğraf önizlemesi: ${file.name}`;
+    }
+    if (photoMetaEl) {
+      photoMetaEl.textContent = `${file.name} (${formatBytesTr(file.size)})`;
+    }
+    if (photoPreviewWrap) photoPreviewWrap.hidden = false;
+  };
+
   if (photoInput) {
     photoInput.addEventListener("change", () => {
-      setFieldError(photoInput, photoErrEl, "");
-      const file = photoInput.files && photoInput.files[0];
-      if (!file) {
-        clearPhotoSelection();
-        return;
-      }
+      applyPhotoFile(photoInput.files && photoInput.files[0]);
+    });
+  }
 
-      const dotIdx = file.name.lastIndexOf(".");
-      const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
-      const mimeOk = file.type ? ALLOWED_MIME_TYPES.has(file.type) : true;
-      const extOk = ext ? ALLOWED_EXTENSIONS.has(ext) : ALLOWED_MIME_TYPES.has(file.type);
-
-      if (!mimeOk || !extOk) {
-        clearPhotoSelection();
-        setFieldError(
-          photoInput,
-          photoErrEl,
-          "Yalnızca JPEG, PNG veya WEBP biçiminde fotoğraf yüklenebilir."
-        );
-        return;
+  if (photoDropzoneEl) {
+    photoDropzoneEl.addEventListener("dragover", (evt) => {
+      evt.preventDefault();
+      photoDropzoneEl.classList.add("is-dragover");
+    });
+    photoDropzoneEl.addEventListener("dragleave", () => {
+      photoDropzoneEl.classList.remove("is-dragover");
+    });
+    photoDropzoneEl.addEventListener("drop", (evt) => {
+      evt.preventDefault();
+      photoDropzoneEl.classList.remove("is-dragover");
+      const file = evt.dataTransfer && evt.dataTransfer.files && evt.dataTransfer.files[0];
+      if (file) {
+        applyPhotoFile(file);
       }
-
-      if (file.size === 0) {
-        clearPhotoSelection();
-        setFieldError(photoInput, photoErrEl, "Seçilen fotoğraf dosyası boş.");
-        return;
-      }
-
-      if (file.size > MAX_PHOTO_BYTES) {
-        clearPhotoSelection();
-        setFieldError(
-          photoInput,
-          photoErrEl,
-          "Fotoğraf boyutu en fazla 5 MB olabilir."
-        );
-        return;
-      }
-
-      clearPhotoPreviewUrl();
-      selectedPhoto = file;
-      previewObjectUrl = URL.createObjectURL(file);
-      if (photoPreviewImg) {
-        photoPreviewImg.src = previewObjectUrl;
-        photoPreviewImg.alt = `Yüklenecek fotoğraf önizlemesi: ${file.name}`;
-      }
-      if (photoMetaEl) {
-        photoMetaEl.textContent = `${file.name} (${formatBytesTr(file.size)})`;
-      }
-      if (photoPreviewWrap) photoPreviewWrap.hidden = false;
     });
   }
 
@@ -838,6 +907,7 @@ export function createIssueReportController({
         if (data && data.issue) {
           locationPicker.focusCreatedLocation(data.issue);
           renderCreatedResult(data);
+          showToast(`#${data.issue.id} numaralı bildiriminiz oluşturuldu.`, "success");
           if (typeof onIssueCreated === "function") {
             onIssueCreated(data.issue);
           }

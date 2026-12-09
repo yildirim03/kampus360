@@ -9,7 +9,14 @@ import { initShell } from "./shell.js";
 import { apiRequest } from "../core/api.js";
 import { getCachedSession } from "../core/auth.js";
 import { ROUTES } from "../core/constants.js";
-import { createIcon, createStatusBadge, el, renderAlert } from "../components/ui.js";
+import {
+  createIcon,
+  createSkeletonRows,
+  createStatusBadge,
+  el,
+  renderAlert,
+  showToast,
+} from "../components/ui.js";
 import { createIssueDetailPanel } from "../components/issue-detail.js";
 import { fetchCampusConfig } from "../map/campus-config.js";
 
@@ -183,7 +190,8 @@ async function initAdminPriorityPage() {
   const kpiLowEl = document.getElementById("prio-kpi-low");
 
   const filterForm = document.getElementById("priority-filters");
-  const levelSel = document.getElementById("prio-f-level");
+  const filterToggleBtn = document.getElementById("prio-filter-toggle-btn");
+  const filterCountBadge = document.getElementById("prio-filter-count");
   const catSel = document.getElementById("prio-f-category");
   const statusSel = document.getElementById("prio-f-status");
   const buildingSel = document.getElementById("prio-f-building");
@@ -261,8 +269,8 @@ async function initAdminPriorityPage() {
     }
     if (syntheticLabelEl) {
       syntheticLabelEl.textContent = state.includeSynthetic
-        ? "Sentetik test verisi: Açık (Gerçek + Test)"
-        : "Sentetik test verisi: Kapalı";
+        ? "Kapsam: Gerçek + Test"
+        : "Kapsam: Gerçek";
     }
     if (syntheticBannerEl) {
       syntheticBannerEl.hidden = !state.includeSynthetic;
@@ -270,7 +278,6 @@ async function initAdminPriorityPage() {
   };
 
   const syncFilterControls = () => {
-    if (levelSel) levelSel.value = state.priorityLevel;
     if (catSel) catSel.value = state.categoryCode;
     if (statusSel) statusSel.value = state.status;
     if (buildingSel) buildingSel.value = state.buildingId;
@@ -278,6 +285,11 @@ async function initAdminPriorityPage() {
       searchInput.value = state.search;
     }
     if (sortSel) sortSel.value = state.sort;
+    if (filterCountBadge) {
+      const adv = [state.categoryCode, state.status, state.buildingId].filter(Boolean).length;
+      filterCountBadge.textContent = String(adv);
+      filterCountBadge.hidden = adv === 0;
+    }
 
     kpiCards.forEach((btn) => {
       const cardLevel = btn.getAttribute("data-priority-card") || "";
@@ -436,17 +448,13 @@ async function initAdminPriorityPage() {
   };
 
   const showLoadingState = () => {
-    if (tableWrapEl) tableWrapEl.hidden = true;
     if (cardsEl) cardsEl.hidden = true;
     if (paginationEl) paginationEl.hidden = true;
-    if (stateBoxEl) {
-      stateBoxEl.hidden = false;
-      stateBoxEl.className = "list-state-box";
-      stateBoxEl.textContent = "";
-      stateBoxEl.append(
-        createIcon("refresh-cw", "icon icon-sm"),
-        el("span", { text: "Bakım önceliği verileri yükleniyor..." })
-      );
+    if (stateBoxEl) stateBoxEl.hidden = true;
+    if (tableWrapEl && tbodyEl) {
+      tableWrapEl.hidden = false;
+      tbodyEl.textContent = "";
+      tbodyEl.append(...createSkeletonRows(5, 7));
     }
   };
 
@@ -618,6 +626,17 @@ async function initAdminPriorityPage() {
         [createIcon("map-pin", "icon icon-sm"), el("span", { text: "Haritada Göster" })]
       );
 
+      const scoreSummaryCell = el("div", { className: "priority-score-cell" }, [
+        el("div", { className: "priority-score-top" }, [
+          el("strong", {
+            className: "priority-total-score",
+            text: formatScoreValue(item.priority_score),
+          }),
+          createPriorityBadge(item.priority_level),
+        ]),
+        createScoreBreakdownCell(item),
+      ]);
+
       const tr = el("tr", { "data-issue-id": String(item.issue_id) }, [
         el("td", { className: "priority-rank-cell" }, rankChildren),
         el("td", {}, titleChildren),
@@ -633,15 +652,7 @@ async function initAdminPriorityPage() {
         ]),
         el("td", { text: buildingText }),
         el("td", {}, [createStatusBadge(item.status)]),
-        el("td", {}, [createScoreBreakdownCell(item)]),
-        el("td", { className: "priority-total-cell" }, [
-          el("strong", {
-            className: "priority-total-score",
-            text: formatScoreValue(item.priority_score),
-          }),
-          el("span", { className: "priority-total-max", text: `/ ${THEORETICAL_MAX_SCORE}` }),
-        ]),
-        el("td", {}, [createPriorityBadge(item.priority_level)]),
+        el("td", {}, [scoreSummaryCell]),
         el("td", {}, [el("div", { className: "table-actions priority-row-actions" }, [inspectBtn, mapLink])]),
       ]);
       if (tbodyEl) tbodyEl.appendChild(tr);
@@ -772,11 +783,11 @@ async function initAdminPriorityPage() {
   if (filterForm) {
     filterForm.addEventListener("submit", (evt) => evt.preventDefault());
   }
-  if (levelSel) {
-    levelSel.addEventListener("change", () => {
-      state.priorityLevel = levelSel.value;
-      state.page = 1;
-      renderList();
+  if (filterToggleBtn && filterForm) {
+    filterToggleBtn.addEventListener("click", () => {
+      const willOpen = filterForm.hidden;
+      filterForm.hidden = !willOpen;
+      filterToggleBtn.setAttribute("aria-expanded", String(willOpen));
     });
   }
   if (catSel) {
@@ -848,6 +859,7 @@ async function initAdminPriorityPage() {
     },
     onStatusUpdated: () => {
       // Yakın komşuluk skorları da etkilenebileceği için tüm öncelik listesi yeniden yüklenir
+      showToast("Bildirim durumu güncellendi.", "success");
       loadPriorityData();
     },
   });
