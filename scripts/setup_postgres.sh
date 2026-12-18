@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kampüs360 — Yerel PostgreSQL 16 + PostGIS 3.4 Güvenli Kurulum Betiği
-# Kullanım (WSL Ubuntu): sudo bash /home/batuhan/kampus360/scripts/setup_postgres.sh
+# Kullanım (WSL Ubuntu): sudo bash scripts/setup_postgres.sh
 #
 # Güvenlik ilkeleri:
 #   1. Üç ayrı en az yetkili rol (NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION):

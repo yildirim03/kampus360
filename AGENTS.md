@@ -12,8 +12,8 @@ Bu dosya, **Kampüs360** (Web CBS Tabanlı Kampüs Sorun Bildirim ve Mekânsal K
 
 ## 2. Çalışma Ortamı ve Komut Sınırları
 
-- **Proje Kök Dizini (WSL):** `/home/batuhan/kampus360`
-- **Proje Kök Dizini (Windows UNC):** `\\wsl.localhost\Ubuntu-24.04\home\batuhan\kampus360`
+- **Proje Kök Dizini (WSL):** `~/kampus360`
+- **Proje Kök Dizini (Windows UNC):** `\\wsl.localhost\Ubuntu-24.04\home\<kullanici>\kampus360`
 - **Windows Araçları:** VS Code, Git (2.56.1), Python 3.13.17, QGIS 3.44.15 (`C:\Program Files\QGIS 3.44.15`).
 - **WSL (Ubuntu 24.04.5 LTS) Araçları:** Git (2.43.0), PostgreSQL 16.15 (port `5432`), PostGIS 3.4.2, GDAL/OGR 3.8.4, OpenJDK 17, GeoServer 2.28.6 (`~/geoserver`, `http://localhost:8080/geoserver`), Python 3.12.3.
 - **Ortam Kuralı:**

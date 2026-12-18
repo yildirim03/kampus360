@@ -10,7 +10,7 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 
 | Bileşen | Ortam | Doğrulanan Sürüm / Durum | Notlar |
 | :--- | :--- | :--- | :--- |
-| Proje Dizini | WSL / Windows UNC | `/home/batuhan/kampus360` (`\\wsl.localhost\Ubuntu-24.04\home\batuhan\kampus360`) | Sadece `.git` dizini mevcut (0 commit, `main` dalı) |
+| Proje Dizini | WSL / Windows UNC | `~/kampus360` (`\\wsl.localhost\Ubuntu-24.04\home\<kullanici>\kampus360`) | Sadece `.git` dizini mevcut (0 commit, `main` dalı) |
 | Git Uzak Deposu | WSL | `origin -> https://github.com/yildirim03/kampus360.git` | Onaysız commit/push yapılmadı |
 | Git | Windows / WSL | Windows: `2.56.1.windows.1` / WSL: `2.43.0` | Windows Git, WSL UNC yolunda `dubious ownership` hatası veriyor; WSL Git sorunsuz çalışıyor |
 | Python | Windows / WSL | Windows: `3.13.17` (`pip 26.2.2`) / WSL: `3.12.3` | WSL'de `python3-pip` ve `python3.12-venv` (`ensurepip`) kurulu değil |
@@ -80,7 +80,7 @@ Bu belge, proje boyunca yürütülen çalışmaların, yapılan ortam doğrulama
 - Geçişli bağımlılıklar: `Werkzeug==3.1.9`, `Jinja2==3.1.6`, `click==8.5.1`, `blinker==1.9.0`, `itsdangerous==2.2.0`, `MarkupSafe==3.0.4`, `typing_extensions==4.16.0`, `pluggy==1.7.0`, `iniconfig==2.3.1`, `packaging==26.4`, `Pygments==2.21.0`.
 
 ### 3. Doğrulama ve Test Sonuçları
-- **`.env` İzinleri:** `600` (`batuhan:batuhan`), `.gitignore` ile Git takibinden hariç.
+- **`.env` İzinleri:** `600` (`<kullanici>:<kullanici>`), `.gitignore` ile Git takibinden hariç.
 - **Migration Uygulaması (`scripts/apply_migrations.sh all`):** `001_initial_schema.sql` ve `002_geoserver_readonly_grants.sql` hem `kampus360` hem `kampus360_test` veritabanlarına hatasız uygulandı; ikinci çalıştırmada her iki migration da `[Atlandı]` olarak doğrulanıp idempotent olduğu kanıtlandı.
   - *Not:* `002_geoserver_readonly_grants.sql` içindeki `REVOKE ALL ON ALL TABLES IN SCHEMA public` ifadesi, sahibi `postgres` olan PostGIS sistem görünümleri (`spatial_ref_sys`, `geometry_columns`, `geography_columns`) için zararsız `WARNING` üretmektedir; uygulama tablolarındaki yetki kısıtlamalarını etkilemez.
 - **Otomatik Testler (`.venv/bin/pytest` — yalnız `kampus360_test` / `kampus360_test_app`):** **10/10 PASSED** (`0.19s`).
